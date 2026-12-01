@@ -3,8 +3,11 @@
 
   extension UIScreen {
     public var isAllScreen: Bool {
-      // If the ratio is larger than 16:9, it is all screen (somewhere around 21:10).
-      return bounds.height / bounds.width > 1.8
+      // Every iPhone with a home button has a 16:9 screen, and no other iPhone does. An iPhone Duo's
+      // outer display, which is the main screen even when it is open, is wider than that.
+      guard UIDevice.current.userInterfaceIdiom == .phone else { return false }
+      let aspectRatio = max(bounds.width, bounds.height) / min(bounds.width, bounds.height)
+      return abs(aspectRatio - 16.0 / 9.0) > 0.02
     }
   }
 #endif
