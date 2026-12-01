@@ -2218,10 +2218,10 @@ public struct ModelZoo: DownloadZoo {
       version: .v1, defaultScale: 8, modifier: .editing, deprecated: true),
   ]
 
-  private static let builtinModelsAndAvailableSpecifications: (Set<String>, [Specification]) = {
+  private static func loadAvailableSpecifications() -> [Specification] {
     let jsonFile = filePathForModelDownloaded("custom.json")
     guard let jsonData = try? Data(contentsOf: URL(fileURLWithPath: jsonFile)) else {
-      return (Set(builtinSpecifications.map { $0.file }), builtinSpecifications)
+      return builtinSpecifications
     }
     let jsonDecoder = JSONDecoder()
     jsonDecoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -2230,23 +2230,21 @@ public struct ModelZoo: DownloadZoo {
         [FailableDecodable<Specification>].self, from: jsonData
       ).compactMap({ $0.value })
     else {
-      return (Set(builtinSpecifications.map { $0.file }), builtinSpecifications)
+      return builtinSpecifications
     }
 
     var availableSpecifications = builtinSpecifications
-    var builtinModels = Set(builtinSpecifications.map { $0.file })
     for specification in jsonSpecifications {
       if builtinModels.contains(specification.file) {
         availableSpecifications = availableSpecifications.filter { $0.file != specification.file }
       }
       availableSpecifications.append(specification)
     }
-    return (builtinModels, availableSpecifications)
-  }()
+    return availableSpecifications
+  }
 
-  private static let builtinModels: Set<String> = builtinModelsAndAvailableSpecifications.0
-  public static var availableSpecifications: [Specification] =
-    builtinModelsAndAvailableSpecifications.1
+  private static let builtinModels: Set<String> = Set(builtinSpecifications.map { $0.file })
+  public static var availableSpecifications: [Specification] = loadAvailableSpecifications()
 
   public static func availableSpecificationForTriggerWord(_ triggerWord: String) -> Specification? {
     let cleanupTriggerWord = String(triggerWord.lowercased().filter { $0.isLetter || $0.isNumber })
@@ -2293,6 +2291,18 @@ public struct ModelZoo: DownloadZoo {
       availableSpecifications.append(specification)
     }
     self.availableSpecifications = availableSpecifications
+  }
+
+  /// Read the custom specifications again, from where `externalUrls` points to now. Nothing else
+  /// can look up specifications at the same time.
+  public static func reloadCustomSpecifications() {
+    let availableSpecifications = loadAvailableSpecifications()
+    var specificationMapping = [String: Specification]()
+    for specification in availableSpecifications {
+      specificationMapping[specification.file] = specification
+    }
+    self.availableSpecifications = availableSpecifications
+    self.specificationMapping = specificationMapping
   }
 
   public static func appendCustomSpecification(_ specification: Specification) {

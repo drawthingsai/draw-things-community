@@ -474,6 +474,73 @@ final class DrawThingsCLIInvocationTests: XCTestCase {
     }
   }
 
+  func testCustomSpecificationsAreReadAgainOnEachInvocation() throws {
+    try withContext { context, directory, _ in
+      let models = directory.appendingPathComponent("Models", isDirectory: true)
+      try FileManager.default.createDirectory(at: models, withIntermediateDirectories: true)
+      let encoder = JSONEncoder()
+      encoder.keyEncodingStrategy = .convertToSnakeCase
+      let file = "test_custom_f16.ckpt"
+      let loraFile = "test_custom_lora_f16.ckpt"
+      let builtinFile = "sd_v1.5_f16.ckpt"
+      let builtinName = try XCTUnwrap(
+        ModelZoo.builtinSpecifications.first { $0.file == builtinFile }
+      )
+      .name
+      func write(_ specifications: [ModelZoo.Specification], loras: [LoRAZoo.Specification]) throws
+      {
+        try encoder.encode(specifications).write(
+          to: models.appendingPathComponent("custom.json"), options: .atomic)
+        try encoder.encode(loras).write(
+          to: models.appendingPathComponent("custom_lora.json"), options: .atomic)
+      }
+      func list() {
+        XCTAssertEqual(
+          DrawThingsCLI.run(arguments: ["models", "list", "--offline"], context: context), 0)
+      }
+      list()
+      XCTAssertNil(ModelZoo.specificationForModel(file))
+      XCTAssertNil(LoRAZoo.specificationForModel(loraFile))
+
+      // Added after the first invocation, along with an override of a builtin model.
+      try write(
+        [
+          ModelZoo.Specification(name: "Custom", file: file, prefix: "", version: .v1),
+          ModelZoo.Specification(name: "Override", file: builtinFile, prefix: "", version: .v1),
+        ],
+        loras: [
+          LoRAZoo.Specification(name: "Custom LoRA", file: loraFile, prefix: "", version: .flux1)
+        ])
+      list()
+      XCTAssertEqual(ModelZoo.specificationForModel(file)?.name, "Custom")
+      XCTAssertEqual(ModelZoo.specificationForHumanReadableModel("Custom")?.file, file)
+      XCTAssertEqual(ModelZoo.specificationForModel(builtinFile)?.name, "Override")
+      XCTAssertEqual(
+        ModelZoo.availableSpecifications.filter { $0.file == builtinFile }.map(\.name),
+        ["Override"])
+      XCTAssertTrue(ModelZoo.isBuiltinModel(builtinFile))
+      XCTAssertFalse(ModelZoo.isBuiltinModel(file))
+      XCTAssertEqual(LoRAZoo.versionForModel(loraFile), .flux1)
+
+      // Edited.
+      try write(
+        [ModelZoo.Specification(name: "Renamed", file: file, prefix: "", version: .sdxlBase)],
+        loras: [])
+      list()
+      XCTAssertEqual(ModelZoo.specificationForModel(file)?.name, "Renamed")
+      XCTAssertEqual(ModelZoo.versionForModel(file), .sdxlBase)
+      XCTAssertEqual(ModelZoo.specificationForModel(builtinFile)?.name, builtinName)
+      XCTAssertNil(LoRAZoo.specificationForModel(loraFile))
+
+      // Another models directory does not see this one's custom models.
+      XCTAssertEqual(
+        DrawThingsCLI.run(
+          arguments: ["models", "list", "--offline", "--models-dir", "Other"], context: context), 0)
+      XCTAssertNil(ModelZoo.specificationForModel(file))
+      XCTAssertNil(ModelZoo.specificationForHumanReadableModel("Renamed"))
+    }
+  }
+
   func testSeedVR2DefaultsToOneStepWithoutGuidanceAndWithColorFix() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
       UUID().uuidString, isDirectory: true)

@@ -159,10 +159,10 @@ public struct LoRAZoo: DownloadZoo {
     self.fileSHA256 = fileSHA256
   }
 
-  private static let builtinModelsAndAvailableSpecifications: (Set<String>, [Specification]) = {
+  private static func loadAvailableSpecifications() -> [Specification] {
     let jsonFile = filePathForModelDownloaded("custom_lora.json")
     guard let jsonData = try? Data(contentsOf: URL(fileURLWithPath: jsonFile)) else {
-      return (Set(builtinSpecifications.map { $0.file }), builtinSpecifications)
+      return builtinSpecifications
     }
 
     let jsonDecoder = JSONDecoder()
@@ -172,23 +172,21 @@ public struct LoRAZoo: DownloadZoo {
         [FailableDecodable<Specification>].self, from: jsonData
       ).compactMap({ $0.value })
     else {
-      return (Set(builtinSpecifications.map { $0.file }), builtinSpecifications)
+      return builtinSpecifications
     }
 
     var availableSpecifications = builtinSpecifications
-    var builtinModels = Set(builtinSpecifications.map { $0.file })
     for specification in jsonSpecifications {
       if builtinModels.contains(specification.file) {
         availableSpecifications = availableSpecifications.filter { $0.file != specification.file }
       }
       availableSpecifications.append(specification)
     }
-    return (builtinModels, availableSpecifications)
-  }()
+    return availableSpecifications
+  }
 
-  private static let builtinModels: Set<String> = builtinModelsAndAvailableSpecifications.0
-  public static var availableSpecifications: [Specification] =
-    builtinModelsAndAvailableSpecifications.1
+  private static let builtinModels: Set<String> = Set(builtinSpecifications.map { $0.file })
+  public static var availableSpecifications: [Specification] = loadAvailableSpecifications()
 
   private static var specificationMapping: [String: Specification] = {
     var mapping = [String: Specification]()
@@ -212,6 +210,18 @@ public struct LoRAZoo: DownloadZoo {
 
   public static func filePathForModelDownloaded(_ name: String) -> String {
     return ModelZoo.filePathForModelDownloaded(name)
+  }
+
+  /// Read the custom specifications again, from where `externalUrls` points to now. Nothing else
+  /// can look up specifications at the same time.
+  public static func reloadCustomSpecifications() {
+    let availableSpecifications = loadAvailableSpecifications()
+    var specificationMapping = [String: Specification]()
+    for specification in availableSpecifications {
+      specificationMapping[specification.file] = specification
+    }
+    self.availableSpecifications = availableSpecifications
+    self.specificationMapping = specificationMapping
   }
 
   public static func appendCustomSpecification(_ specification: Specification) {

@@ -890,6 +890,18 @@ private enum ModelsDirectoryResolver {
     #endif
   }
 
+  /// The zoos keep what they read for as long as the process lives, which in an embedded shell is
+  /// many invocations, so read the custom specifications again for this one.
+  static func use(_ modelsDirectory: URL) {
+    ModelZoo.isExternalUrlsPreferred = true
+    ModelZoo.externalUrls = [modelsDirectory]
+    ModelZoo.reloadCustomSpecifications()
+    LoRAZoo.reloadCustomSpecifications()
+    ControlNetZoo.reloadCustomSpecifications()
+    UpscalerZoo.reloadCustomSpecifications()
+    TextualInversionZoo.reloadCustomSpecifications()
+  }
+
   private static func executableAdjacentModelsDirectoryIfExists(context: DrawThingsCLIContext)
     -> URL?
   {
@@ -3908,8 +3920,7 @@ private func runLoRATraining(context: DrawThingsCLIContext, _ options: LoRATrain
   let modelsDirectory = try ModelsDirectoryResolver.resolve(
     context: context,
     path: options.modelAndDataset.modelsDirectoryOptions.modelsDir)
-  ModelZoo.isExternalUrlsPreferred = true
-  ModelZoo.externalUrls = [modelsDirectory]
+  ModelsDirectoryResolver.use(modelsDirectory)
 
   let modelInput = options.modelAndDataset.model ?? config.baseModel
   guard let modelInput else {
@@ -4390,8 +4401,7 @@ extension DrawThingsCLI {
       let modelsDirectory = try ModelsDirectoryResolver.resolve(
         context: context,
         path: modelResolution.modelsDirectoryOptions.modelsDir)
-      ModelZoo.isExternalUrlsPreferred = true
-      ModelZoo.externalUrls = [modelsDirectory]
+      ModelsDirectoryResolver.use(modelsDirectory)
       let writesOutputFile = output.output != nil
       let outputPath =
         output.output
@@ -4887,8 +4897,7 @@ extension DrawThingsCLI.Generate {
     let modelsDirectory = try ModelsDirectoryResolver.resolve(
       context: context,
       path: modelResolution.modelsDirectoryOptions.modelsDir)
-    ModelZoo.isExternalUrlsPreferred = true
-    ModelZoo.externalUrls = [modelsDirectory]
+    ModelsDirectoryResolver.use(modelsDirectory)
     guard let model = modelResolution.model else {
       printModelResolutionHelp(context: context, modelsDirectory: modelsDirectory)
       throw ValidationError("--model is required.")
@@ -5011,8 +5020,7 @@ extension DrawThingsCLI {
         let modelsDirectory = try ModelsDirectoryResolver.resolve(
           context: context,
           path: modelsDirectoryOptions.modelsDir)
-        ModelZoo.isExternalUrlsPreferred = true
-        ModelZoo.externalUrls = [modelsDirectory]
+        ModelsDirectoryResolver.use(modelsDirectory)
         context.print("Models directory: \(modelsDirectory.path)")
         printModelList(
           context: context, downloadedOnly: downloadedOnly, modelsDirectory: modelsDirectory,
@@ -5045,8 +5053,7 @@ extension DrawThingsCLI {
         let modelsDirectory = try ModelsDirectoryResolver.resolve(
           context: context,
           path: modelsDirectoryOptions.modelsDir)
-        ModelZoo.isExternalUrlsPreferred = true
-        ModelZoo.externalUrls = [modelsDirectory]
+        ModelsDirectoryResolver.use(modelsDirectory)
 
         guard let model else {
           printModelResolutionHelp(context: context, modelsDirectory: modelsDirectory)
@@ -5139,8 +5146,7 @@ extension DrawThingsCLI {
         let modelsDirectory = try ModelsDirectoryResolver.resolve(
           context: context,
           path: modelsDirectoryOptions.modelsDir)
-        ModelZoo.isExternalUrlsPreferred = true
-        ModelZoo.externalUrls = [modelsDirectory]
+        ModelsDirectoryResolver.use(modelsDirectory)
 
         let artifactURL = try resolvedLocalFileURL(artifact)
         let autoencoderURL = try resolvedOptionalLocalFileURL(autoencoder)

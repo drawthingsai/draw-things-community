@@ -276,6 +276,18 @@ public struct ControlNetZoo: DownloadZoo {
     return mapping
   }()
 
+  /// Read the custom specifications again, from where `externalUrls` points to now. Nothing else
+  /// can look up specifications at the same time.
+  public static func reloadCustomSpecifications() {
+    let availableSpecifications = loadAvailableSpecifications()
+    var specificationMapping = [String: Specification]()
+    for specification in availableSpecifications {
+      specificationMapping[specification.file] = specification
+    }
+    self.availableSpecifications = availableSpecifications
+    self.specificationMapping = specificationMapping
+  }
+
   public static func appendCustomSpecification(_ specification: Specification) {
     dispatchPrecondition(condition: .onQueue(.main))
     var customSpecifications = [Specification]()
@@ -467,10 +479,10 @@ public struct ControlNetZoo: DownloadZoo {
     return fileSHA256[name]
   }
 
-  private static let builtinModelsAndAvailableSpecifications: (Set<String>, [Specification]) = {
+  private static func loadAvailableSpecifications() -> [Specification] {
     let jsonFile = filePathForModelDownloaded("custom_controlnet.json")
     guard let jsonData = try? Data(contentsOf: URL(fileURLWithPath: jsonFile)) else {
-      return (Set(builtinSpecifications.map { $0.file }), builtinSpecifications)
+      return builtinSpecifications
     }
     let jsonDecoder = JSONDecoder()
     jsonDecoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -479,23 +491,21 @@ public struct ControlNetZoo: DownloadZoo {
         [FailableDecodable<Specification>].self, from: jsonData
       ).compactMap({ $0.value })
     else {
-      return (Set(builtinSpecifications.map { $0.file }), builtinSpecifications)
+      return builtinSpecifications
     }
     var availableSpecifications = builtinSpecifications
-    var builtinModels = Set(builtinSpecifications.map { $0.file })
     for specification in jsonSpecifications {
       if builtinModels.contains(specification.file) {
         availableSpecifications = availableSpecifications.filter { $0.file != specification.file }
       }
       availableSpecifications.append(specification)
     }
-    return (builtinModels, availableSpecifications)
-  }()
+    return availableSpecifications
+  }
 
-  private static let builtinModels: Set<String> = builtinModelsAndAvailableSpecifications.0
+  private static let builtinModels: Set<String> = Set(builtinSpecifications.map { $0.file })
 
-  public static var availableSpecifications: [Specification] =
-    builtinModelsAndAvailableSpecifications.1
+  public static var availableSpecifications: [Specification] = loadAvailableSpecifications()
 
   public static func isBuiltinControl(_ name: String) -> Bool {
     return builtinModels.contains(name)
