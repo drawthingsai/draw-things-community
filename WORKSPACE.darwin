@@ -132,9 +132,9 @@ dflat_deps()
 
 git_repository(
     name = "s4nnc",
-    commit = "9c912b34f8242deeccd5d78fe28a140c0137b2ff",
+    commit = "3541acf0f70c39b15cd8194117e107fa5e1655b2",
     remote = "https://github.com/liuliu/s4nnc.git",
-    shallow_since = "1795548978 -0500",
+    shallow_since = "1796097718 -0500",
 )
 
 load("@s4nnc//:deps.bzl", "s4nnc_deps", "s4nnc_extra_deps")

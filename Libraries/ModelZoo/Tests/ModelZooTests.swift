@@ -16,7 +16,7 @@ final class ModelZooTests: XCTestCase {
   }
 
   func testLLMInkling2MiniCatalogAndEncoding() throws {
-    for file in ["inkling_2_mini_i3x.ckpt", "inkling_2_mini_i4x.ckpt"] {
+    for file in ["inkling_2_mini_i2x.ckpt", "inkling_2_mini_i4x.ckpt"] {
       let specification = try XCTUnwrap(LLMZoo.specificationForModel(file))
       XCTAssertEqual(specification.version.rawValue, "inkling_2_mini")
       XCTAssertEqual(specification.requiredFiles, [specification.file])

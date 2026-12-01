@@ -102,7 +102,7 @@ public struct LLMZoo: DownloadZoo {
         "A new general-purpose model from Thinking Machines Lab, made in the U.S. Excels at understanding images, and strong at search, tool use and knowledge work."
     ),
     Specification(
-      name: "Inkling 2 Mini (3-bit S)", file: "inkling_2_mini_i3x.ckpt",
+      name: "Inkling 2 Mini (2-bit S)", file: "inkling_2_mini_i2x.ckpt",
       draftFile: "inkling_2_mini_dspark_i5x.ckpt",
       version: .inkling_2_mini, huggingFaceLink: "thinkingmachines/Inkling-2-Mini",
       note:
@@ -115,6 +115,10 @@ public struct LLMZoo: DownloadZoo {
       note:
         "A compact general-purpose model from Thinking Machines Lab, made in the U.S. Understands images, and is fast at tool use and everyday work."
     ),
+    Specification(
+      name: "Inkling 2 Mini (3-bit S)", file: "inkling_2_mini_i3x.ckpt",
+      draftFile: "inkling_2_mini_dspark_i5x.ckpt",
+      version: .inkling_2_mini, deprecated: true),
     Specification(
       name: "GLM 5.3 Flash (2-bit S)", file: "glm_5.3_flash_i2x.ckpt",
       version: .glm_5_3_flash, deprecated: true),

@@ -48,7 +48,8 @@ public struct Inkling2MiniConfiguration: Codable, Sendable {
   public var expertIntermediateSize = 1_152
   /// Rows of an expert's stored gate and up projections, and columns of its down projection: the
   /// converter pads the checkpoint's `expertIntermediateSize` with zeros to a multiple of 256,
-  /// which ccv's kernels for GGUF-packed weights need of both dimensions of a weight.
+  /// which ccv's kernels for GGUF-packed weights need of both dimensions of a weight. An FTQ store
+  /// keeps the checkpoint's own (`Inkling2MiniExpertStoredIntermediateSize`).
   public var expertStoredIntermediateSize = 1_280
   public var gateSoftcap: Float = 4
   public var upSoftcap: Float = 25
@@ -174,6 +175,25 @@ public func Inkling2MiniResidentMappingSize(
   // has to fit inside the mapping. Elsewhere the limit is ignored.
   let pageSize = Int(getpagesize())
   return (end + pageSize - 1) & -pageSize
+}
+
+/// The `expertStoredIntermediateSize` of the checkpoint: the rows its first gate bank, `[experts,
+/// rows, hidden]`, records for an expert. Nil when the bank cannot be read.
+public func Inkling2MiniExpertStoredIntermediateSize(checkpoint filePath: String) -> Int? {
+  var database: OpaquePointer?
+  defer { sqlite3_close(database) }
+  var statement: OpaquePointer?
+  defer { sqlite3_finalize(statement) }
+  guard sqlite3_open_v2(filePath, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
+    sqlite3_prepare_v2(
+      database,
+      "SELECT dim FROM tensors WHERE name = '__text_model__[t-layers.0.mlp.experts-0-0]'", -1,
+      &statement, nil) == SQLITE_OK,
+    sqlite3_step(statement) == SQLITE_ROW, let dim = sqlite3_column_blob(statement, 0),
+    Int(sqlite3_column_bytes(statement, 0)) >= 3 * MemoryLayout<Int32>.size
+  else { return nil }
+  let rows = Int(dim.loadUnaligned(fromByteOffset: MemoryLayout<Int32>.size, as: Int32.self))
+  return rows > 0 ? rows : nil
 }
 
 /// Full-attention log scales for a chunk's positions, `[T, 1]`.
