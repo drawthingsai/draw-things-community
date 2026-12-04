@@ -19,7 +19,7 @@ let package = Package(
       revision: "3541acf0f70c39b15cd8194117e107fa5e1655b2"),
     .package(
       url: "https://github.com/liuliu/dflat.git",
-      revision: "73925e51e4f44add842177a229f9990cb13711ff"),
+      revision: "09f3e7440d0b4bcab95952188aaa5f71dc6f8e90"),
     .package(
       url: "https://github.com/liuliu/swift-fickling.git",
       revision: "5c982bf479c4cdf8c7f72002cd79ec88b553ab34"),
@@ -956,11 +956,12 @@ if FileManager.default.fileExists(atPath: localCodePath) {
         "ProvisioningFiles",
         "Resources",
         "Sources/Features",
+        "Sources/Models/context_cache.fbs",
         "StaticInlineNode",
         "StaticInlinePython",
         "SupportingFiles",
       ],
-      sources: ["Sources"],
+      sources: ["Sources", "PreGeneratedSPM"],
       swiftSettings: [.define("LOCALCODE_CATALYST_ASAN")]
     ),
   ]

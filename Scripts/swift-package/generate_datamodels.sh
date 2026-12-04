@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 cd "$PROJECT_ROOT"
 
-libraries=(DataModels History)
+packages=(Libraries/DataModels Libraries/History)
 schema_targets=(
     //Libraries/DataModels:config_schema
     //Libraries/DataModels:estimation_schema
@@ -21,15 +21,19 @@ schema_targets=(
 
 # These app libraries are only present in the full repository.
 if [[ -d "$PROJECT_ROOT/Libraries/ProjectHistoryManager" ]]; then
-    libraries+=(ProjectHistoryManager)
+    packages+=(Libraries/ProjectHistoryManager)
     schema_targets+=(//Libraries/ProjectHistoryManager:project_history_schema)
 fi
 if [[ -d "$PROJECT_ROOT/Libraries/UserAccount" ]]; then
-    libraries+=(UserAccount)
+    packages+=(Libraries/UserAccount)
     schema_targets+=(
         //Libraries/UserAccount:account_schema
         //Libraries/UserAccount:privacy_pass_schema
     )
+fi
+if [[ -d "$PROJECT_ROOT/Apps/LocalCode" ]]; then
+    packages+=(Apps/LocalCode)
+    schema_targets+=(//Apps/LocalCode:context_cache_schema)
 fi
 
 echo "Building DataModels schemas with Bazel..."
@@ -37,13 +41,13 @@ bazel build "${schema_targets[@]}"
 
 echo "Copying generated files to the SwiftPM source directories..."
 output_dirs=()
-for library in "${libraries[@]}"; do
-    output_dir="$PROJECT_ROOT/Libraries/$library/PreGeneratedSPM"
+for package in "${packages[@]}"; do
+    output_dir="$PROJECT_ROOT/$package/PreGeneratedSPM"
     output_dirs+=("$output_dir")
     rm -rf "$output_dir"
     mkdir -p "$output_dir"
     # Copy all generated Swift files (skip JSON files).
-    find "bazel-bin/Libraries/$library" -maxdepth 1 -name "*_generated.swift" \
+    find "bazel-bin/$package" -maxdepth 1 -name "*_generated.swift" \
         -exec cp {} "$output_dir/" \;
 done
 

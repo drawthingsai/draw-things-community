@@ -121,9 +121,9 @@ pdf_inspector_crate_repositories()
 
 git_repository(
     name = "dflat",
-    commit = "73925e51e4f44add842177a229f9990cb13711ff",
+    commit = "09f3e7440d0b4bcab95952188aaa5f71dc6f8e90",
     remote = "https://github.com/liuliu/dflat.git",
-    shallow_since = "1757626017 -0400",
+    shallow_since = "1796343963 -0500",
 )
 
 load("@dflat//:deps.bzl", "dflat_deps")
