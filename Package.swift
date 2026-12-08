@@ -19,7 +19,7 @@ let package = Package(
       revision: "3541acf0f70c39b15cd8194117e107fa5e1655b2"),
     .package(
       url: "https://github.com/liuliu/dflat.git",
-      revision: "09f3e7440d0b4bcab95952188aaa5f71dc6f8e90"),
+      revision: "ebaa395e885fa150432967164b8b92815fdf9717"),
     .package(
       url: "https://github.com/liuliu/swift-fickling.git",
       revision: "5c982bf479c4cdf8c7f72002cd79ec88b553ab34"),
