@@ -39,6 +39,8 @@ type ResultCallback = unsafe extern "C" fn(
 type ErrorCallback =
     unsafe extern "C" fn(context: *mut c_void, message: *const u8, message_length: usize);
 
+type PathCallback = unsafe extern "C" fn(context: *mut c_void, path: *const u8, path_length: usize);
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Mode {
     Text,
@@ -468,6 +470,99 @@ pub unsafe extern "C" fn local_code_ripgrep_search(
     }
 }
 
+/// Lists the regular files under `root` that its ignore files leave, hidden files included, and
+/// returns whether it stopped at `max_files`. Ignore files apply outside a git repository too.
+/// `.git` and `.localc`, the app's project metadata, are skipped wherever they are. An entry that
+/// cannot be read is skipped, as ripgrep skips it.
+fn list_files(
+    root: &Path,
+    max_files: usize,
+    callback: PathCallback,
+    context: *mut c_void,
+) -> Result<bool, SearchError> {
+    let mut builder = WalkBuilder::new(root);
+    builder
+        .hidden(false)
+        .require_git(false)
+        .follow_links(false)
+        .filter_entry(|entry| {
+            entry.depth() == 0 || (entry.file_name() != ".git" && entry.file_name() != ".localc")
+        });
+    let mut count = 0;
+    for result in builder.build() {
+        let Ok(entry) = result else {
+            continue;
+        };
+        // A root that is a file would list itself as an empty path.
+        if entry.depth() == 0
+            || !entry
+                .file_type()
+                .is_some_and(|file_type| file_type.is_file())
+        {
+            continue;
+        }
+        let Some(relative_path) = entry.path().strip_prefix(root).ok().and_then(Path::to_str)
+        else {
+            continue;
+        };
+        if count == max_files {
+            return Ok(true);
+        }
+        count += 1;
+        unsafe {
+            callback(context, relative_path.as_ptr(), relative_path.len());
+        }
+    }
+    Ok(false)
+}
+
+/// Lists files synchronously, reporting each path relative to `root` through `path_callback`.
+///
+/// # Safety
+///
+/// `root` must point to a valid NUL-terminated string. `context` must remain valid for every
+/// callback. If non-null, `max_files_reached` must be valid for writes for the duration of this
+/// call. Callbacks must not retain the borrowed path or error buffers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn local_code_ripgrep_list_files(
+    root: *const c_char,
+    max_files: usize,
+    context: *mut c_void,
+    path_callback: Option<PathCallback>,
+    error_callback: Option<ErrorCallback>,
+    max_files_reached: *mut bool,
+) -> i32 {
+    if !max_files_reached.is_null() {
+        unsafe {
+            *max_files_reached = false;
+        }
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let root = required_string(root, "root")?;
+        let callback =
+            path_callback.ok_or_else(|| SearchError::Error("path_callback is null".to_owned()))?;
+        list_files(Path::new(&root), max_files, callback, context)
+    }));
+    match result {
+        Ok(Ok(reached)) => {
+            if !max_files_reached.is_null() {
+                unsafe {
+                    *max_files_reached = reached;
+                }
+            }
+            STATUS_OK
+        }
+        Ok(Err(SearchError::InvalidRegex(error) | SearchError::Error(error))) => {
+            report_error(error_callback, context, &error);
+            STATUS_ERROR
+        }
+        Err(_) => {
+            report_error(error_callback, context, "Ripgrep file listing panicked");
+            STATUS_ERROR
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::{
@@ -633,5 +728,64 @@ mod tests {
             max_results: 10,
         });
         assert!(matches!(result, Err(SearchError::InvalidRegex(_))));
+    }
+
+    fn listed_files(root: &Path, max_files: usize) -> (Vec<String>, bool) {
+        unsafe extern "C" fn callback(context: *mut c_void, path: *const u8, path_length: usize) {
+            let paths = unsafe { &mut *(context as *mut Vec<String>) };
+            paths.push(
+                String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(path, path_length) })
+                    .into_owned(),
+            );
+        }
+        let mut paths = Vec::new();
+        let reached = list_files(
+            root,
+            max_files,
+            callback,
+            &mut paths as *mut Vec<String> as *mut c_void,
+        )
+        .unwrap();
+        paths.sort();
+        (paths, reached)
+    }
+
+    #[test]
+    fn list_files_follows_gitignore_without_git_and_includes_hidden_files() {
+        let directory = TestDirectory::new();
+        fs::write(directory.0.join(".gitignore"), "build/\n*.log\n").unwrap();
+        fs::write(directory.0.join(".env"), "").unwrap();
+        fs::write(directory.0.join("app.log"), "").unwrap();
+        fs::create_dir_all(directory.0.join("build")).unwrap();
+        fs::write(directory.0.join("build/out.js"), "").unwrap();
+        fs::create_dir_all(directory.0.join("src/.cache")).unwrap();
+        fs::write(directory.0.join("src/main.js"), "").unwrap();
+        fs::write(directory.0.join("src/.cache/state"), "").unwrap();
+        for metadata in [".git", ".localc", "vendor/.git"] {
+            fs::create_dir_all(directory.0.join(metadata)).unwrap();
+            fs::write(directory.0.join(metadata).join("HEAD"), "").unwrap();
+        }
+
+        let (paths, reached) = listed_files(&directory.0, 100);
+
+        assert!(!reached);
+        assert_eq!(
+            paths,
+            vec![".env", ".gitignore", "src/.cache/state", "src/main.js"]
+        );
+    }
+
+    #[test]
+    fn list_files_stops_at_max_files() {
+        let directory = TestDirectory::new();
+        for name in ["a", "b", "c"] {
+            fs::write(directory.0.join(name), "").unwrap();
+        }
+
+        assert_eq!(listed_files(&directory.0, 3).0.len(), 3);
+        assert!(!listed_files(&directory.0, 3).1);
+        let (paths, reached) = listed_files(&directory.0, 2);
+        assert_eq!(paths.len(), 2);
+        assert!(reached);
     }
 }

@@ -54,4 +54,21 @@ int32_t local_code_ripgrep_search(
     local_code_ripgrep_error_callback error_callback,
     bool *max_results_reached);
 
+typedef void (*local_code_ripgrep_path_callback)(
+    void *context,
+    const uint8_t *path,
+    size_t path_length);
+
+// Lists the regular files under root synchronously, invoking path_callback
+// with each path relative to root before returning. Ignore files apply, even
+// outside a git repository, but hidden files are included, and .git and .localc
+// are skipped. Listing stops after max_files and sets max_files_reached.
+int32_t local_code_ripgrep_list_files(
+    const char *root,
+    size_t max_files,
+    void *context,
+    local_code_ripgrep_path_callback path_callback,
+    local_code_ripgrep_error_callback error_callback,
+    bool *max_files_reached);
+
 #endif
