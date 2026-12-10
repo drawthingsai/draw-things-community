@@ -291,6 +291,25 @@ int main() {
          "typeset -p x >osh-ios-test-vars; cat osh-ios-test-vars",
          0, "declare -- x=value\n");
   Expect("here document", "cat <<'EOF'\nhello\nEOF", 0, "hello\n");
+  // The inner loops run enough commands for the collector to run while each
+  // redirection is in effect; it must keep the redirection's input and the
+  // writer it replaced.
+  Expect("redirected input across collections",
+         "n=0; while read -r x; do n=$((n + 1)); [[ $n -le 3 ]] || break; "
+         "i=0; while [[ $i -lt 20000 ]]; do i=$((i + 1)); done; done <<EOF\n"
+         "one\ntwo\nthree\nEOF\necho \"$n\"",
+         0, "3\n");
+  Expect("redirected output across collections",
+         "{ { i=0; while [[ $i -lt 60000 ]]; do i=$((i + 1)); done; "
+         "echo inner; } >osh-ios-test-inner; echo outer; } "
+         ">osh-ios-test-outer; echo --; cat osh-ios-test-inner; echo --; "
+         "cat osh-ios-test-outer",
+         0, "--\ninner\n--\nouter\n");
+  Expect("exec input across collections",
+         "printf 'one\\ntwo\\n' >osh-ios-test-lines; exec <osh-ios-test-lines; "
+         "read -r x; i=0; while [[ $i -lt 60000 ]]; do i=$((i + 1)); done; "
+         "read -r y; echo \"$x $y\"",
+         0, "one two\n");
   Expect("subshell cwd isolation",
          "here=$PWD; (cd /); [[ $PWD == \"$here\" ]] && echo restored", 0,
          "restored\n");

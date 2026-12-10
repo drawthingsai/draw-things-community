@@ -439,7 +439,7 @@
      }
      if (found) {
        return full_path;
-@@ -24632,6 +25007,521 @@
+@@ -24632,6 +25007,523 @@
    ;  // pass
  }
 
@@ -948,20 +948,22 @@
 +struct OshIosRedirectFrame {
 +  mylib::Writer* saved_stdout;
 +  mylib::Writer* saved_stderr;
-+  StackRoot* stdout_root;
-+  StackRoot* stderr_root;
 +  int virtual_stdin_count;
 +  std::vector<FILE*> opened_files;
 +};
 +
 +thread_local std::vector<OshIosRedirectFrame*> gOshIosRedirectStack;
++// Keeps the frames' saved writers alive, two per frame. PushRedirects and
++// PopRedirects run from different calls, so stack roots cannot hold them (see
++// pyos::PushVirtualStdin); this list is a global root of the thread's heap.
++thread_local List<mylib::Writer*>* gOshIosSavedWriters = nullptr;
 +
 +#endif  // OSH_IOS
 +
  ShellExecutor::ShellExecutor(state::Mem* mem, optview::Exec* exec_opts, state::MutableOpts* mutable_opts, state::Procs* procs, hay_ysh::HayState* hay_state, Dict<int, vm::_Builtin*>* builtins, dev::Tracer* tracer, ui::ErrorFormatter* errfmt, executor::SearchPath* search_path, process::ExternalProgram* ext_prog, process::Waiter* waiter, process::JobControl* job_control, process::JobList* job_list, process::FdState* fd_state, trap_osh::TrapState* trap_state) : ::vm::_Executor(mem, exec_opts, mutable_opts, procs, hay_state, builtins, tracer, errfmt) {
    this->search_path = search_path;
    this->ext_prog = ext_prog;
-@@ -24719,10 +25562,14 @@
+@@ -24719,10 +25564,14 @@
      builtin_id = _RewriteExternToBuiltin(cmd_val->argv);
      if (builtin_id != consts::NO_INDEX) {
        if (builtin_id == builtin_i::cat) {
@@ -976,7 +978,7 @@
        }
        else {
          return this->RunBuiltin(builtin_id, cmd_val);
-@@ -24733,6 +25622,19 @@
+@@ -24733,6 +25624,19 @@
  }
 
  int ShellExecutor::RunExternal(BigStr* arg0, syntax_asdl::loc_t* arg0_loc, cmd_value::Argv* cmd_val, runtime_asdl::CommandStatus* cmd_st, int run_flags) {
@@ -996,7 +998,7 @@
    Dict<BigStr*, BigStr*>* environ = nullptr;
    BigStr* argv0_path = nullptr;
    bool do_fork;
-@@ -24792,9 +25651,18 @@
+@@ -24792,9 +25653,18 @@
    this->tracer->OnExec(cmd_val->argv);
    this->ext_prog->Exec(argv0_path, cmd_val, environ);
    assert(0);  // AssertionError
@@ -1015,7 +1017,7 @@
    syntax_asdl::command_t* UP_node = nullptr;
    process::Pipeline* pi = nullptr;
    process::Process* p = nullptr;
-@@ -24832,9 +25700,61 @@
+@@ -24832,9 +25702,61 @@
      print_stderr(StrFormat("[%%%d] PID %d Started", job_id, this->mem->last_bg_pid));
    }
    return 0;
@@ -1077,7 +1079,7 @@
    process::Pipeline* pi = nullptr;
    List<syntax_asdl::loc_t*>* pipe_locs = nullptr;
    int n;
-@@ -24868,9 +25788,14 @@
+@@ -24868,9 +25790,14 @@
      this->fg_pipeline = nullptr;
    }
    status_out->pipe_locs = pipe_locs;
@@ -1092,7 +1094,7 @@
    process::Process* p = nullptr;
    StackRoot _root0(&node);
    StackRoot _root1(&p);
-@@ -24880,9 +25805,20 @@
+@@ -24880,9 +25807,20 @@
      p->AddStateChange(Alloc<process::SetPgid>(process::OWN_LEADER, this->tracer));
    }
    return p->RunProcess(this->waiter, trace::ForkWait);
@@ -1113,7 +1115,7 @@
    process::Process* p = nullptr;
    int r;
    int w;
-@@ -24928,9 +25864,14 @@
+@@ -24928,9 +25866,14 @@
    status = p->Wait(this->waiter);
    stdout_str = S_Aoo->join(chunks)->rstrip(S_nfs);
    return Tuple2<int, BigStr*>(status, stdout_str);
@@ -1128,7 +1130,7 @@
    process::Process* p = nullptr;
    int stdout_fd;
    int w;
-@@ -25006,6 +25947,7 @@
+@@ -25006,6 +25949,7 @@
    stdout_str = S_Aoo->join(stdout_chunks);
    stderr_str = S_Aoo->join(stderr_chunks);
    return Tuple3<int, BigStr*, BigStr*>(status, stdout_str, stderr_str);
@@ -1136,7 +1138,7 @@
  }
 
  BigStr* ShellExecutor::RunCommandSub(syntax_asdl::CommandSub* cs_part) {
-@@ -25054,6 +25996,10 @@
+@@ -25054,6 +25998,10 @@
  }
 
  BigStr* ShellExecutor::RunProcessSub(syntax_asdl::CommandSub* cs_part) {
@@ -1147,7 +1149,7 @@
    loc::WordPart* cs_loc = nullptr;
    process::Process* p = nullptr;
    int r;
-@@ -25115,9 +26104,143 @@
+@@ -25115,9 +26106,147 @@
        assert(0);  // AssertionError
      }
    }
@@ -1162,8 +1164,12 @@
 +  auto* frame = new OshIosRedirectFrame();
 +  frame->saved_stdout = mylib::OshIosStdoutTarget();
 +  frame->saved_stderr = mylib::OshIosStderrTarget();
-+  frame->stdout_root = new StackRoot(&frame->saved_stdout);
-+  frame->stderr_root = new StackRoot(&frame->saved_stderr);
++  if (gOshIosSavedWriters == nullptr) {
++    gOshIosSavedWriters = Alloc<List<mylib::Writer*>>();
++    gHeap.RootGlobalVar(gOshIosSavedWriters);
++  }
++  gOshIosSavedWriters->append(frame->saved_stdout);
++  gOshIosSavedWriters->append(frame->saved_stderr);
 +  frame->virtual_stdin_count = 0;
 +
 +  for (ListIter<runtime_asdl::RedirValue*> it(redirects);
@@ -1281,8 +1287,8 @@
 +    for (FILE* f : frame->opened_files) {
 +      fclose(f);
 +    }
-+    delete frame->stderr_root;
-+    delete frame->stdout_root;
++    gOshIosSavedWriters->pop();
++    gOshIosSavedWriters->pop();
 +    delete frame;
 +    return;
 +  }
@@ -1291,7 +1297,7 @@
    StackRoot _root0(&redirects);
    StackRoot _root1(&err_out);
 
-@@ -25125,13 +26199,51 @@
+@@ -25125,13 +26205,51 @@
      return ;
    }
    this->fd_state->Push(redirects, err_out);
@@ -1313,8 +1319,8 @@
 +                               frame->opened_files.begin(),
 +                               frame->opened_files.end());
 +    gOshIosMakeRedirectsPermanent = false;
-+    delete frame->stderr_root;
-+    delete frame->stdout_root;
++    gOshIosSavedWriters->pop();
++    gOshIosSavedWriters->pop();
 +    delete frame;
 +    return;
 +  }
@@ -1331,8 +1337,8 @@
 +      err_out->append(errno);
 +    }
 +  }
-+  delete frame->stderr_root;
-+  delete frame->stdout_root;
++  gOshIosSavedWriters->pop();
++  gOshIosSavedWriters->pop();
 +  delete frame;
 +#else
    if (num_redirects == 0) {
@@ -1343,7 +1349,7 @@
  }
 
  void ShellExecutor::PushProcessSub() {
-@@ -38080,6 +39192,15 @@
+@@ -38080,6 +39198,15 @@
  }
 
  int CommandEvaluator::_Execute(syntax_asdl::command_t* node) {
@@ -1359,7 +1365,7 @@
    runtime_asdl::CommandStatus* cmd_st = nullptr;
    runtime_asdl::StatusArray* process_sub_st = nullptr;
    int status;
-@@ -58018,6 +59139,14 @@
+@@ -58018,6 +59145,14 @@
      }
    }
    hist_ev = Alloc<history::Evaluator>(readline, hist_ctx, debug_f);
@@ -1374,7 +1380,7 @@
    if (flag->c != nullptr) {
      src = source::CFlag;
      line_reader = reader::StringLineReader(flag->c, arena);
-@@ -58038,6 +59167,14 @@
+@@ -58038,6 +59173,14 @@
            line_reader = nullptr;
          }
          else {
@@ -1389,7 +1395,7 @@
            stdin_ = mylib::Stdin();
            if ((len(flag->tool) == 0 and stdin_->isatty())) {
              src = source::Interactive;
-@@ -58048,6 +59185,7 @@
+@@ -58048,6 +59191,7 @@
              src = Alloc<source::Stdin>(S_Aoo);
              line_reader = Alloc<reader::FileLineReader>(stdin_, arena);
            }
@@ -1400,7 +1406,7 @@
 
 --- a/cpp/core.cc
 +++ b/cpp/core.cc
-@@ -23,12 +23,62 @@
+@@ -23,12 +23,68 @@
  #include "_gen/cpp/build_stamp.h"        // gCommitHash
  #include "_gen/frontend/consts.h"        // gVersion
  #include "cpp/embedded_file.h"
@@ -1417,22 +1423,28 @@
 +struct VirtualStdinFrame {
 +  BigStr* contents;
 +  int pos;
-+  StackRoot* root;
 +};
 +
 +thread_local std::vector<VirtualStdinFrame*> gVirtualStdin;
++// Keeps the frames' contents alive. A redirection pushes its input in one call
++// and its caller pops it, so a stack root, which is popped in the order of the
++// C++ stack, cannot hold it; this list is a global root of the thread's heap.
++thread_local List<BigStr*>* gVirtualStdinContents = nullptr;
 +
 +void PushVirtualStdin(BigStr* contents) {
-+  auto* frame = new VirtualStdinFrame{contents, 0, nullptr};
-+  gVirtualStdin.push_back(frame);
-+  frame->root = new StackRoot(&frame->contents);
++  if (gVirtualStdinContents == nullptr) {
++    gVirtualStdinContents = Alloc<List<BigStr*>>();
++    gHeap.RootGlobalVar(gVirtualStdinContents);
++  }
++  gVirtualStdinContents->append(contents);
++  gVirtualStdin.push_back(new VirtualStdinFrame{contents, 0});
 +}
 +
 +void PopVirtualStdin() {
 +  assert(!gVirtualStdin.empty());
-+  delete gVirtualStdin.back()->root;
 +  delete gVirtualStdin.back();
 +  gVirtualStdin.pop_back();
++  gVirtualStdinContents->pop();
 +}
 +
 +BigStr* TakeVirtualStdin() {
@@ -1463,7 +1475,7 @@
  Tuple2<int, int> WaitPid(int waitpid_options) {
    int status;
    int result = ::waitpid(-1, &status, WUNTRACED | waitpid_options);
-@@ -42,6 +92,21 @@
+@@ -42,6 +98,21 @@
  }
  
  Tuple2<int, int> Read(int fd, int n, List<BigStr*>* chunks) {
@@ -1485,7 +1497,7 @@
    BigStr* s = OverAllocatedStr(n);  // Allocate enough for the result
  
    int length = ::read(fd, s->data(), n);
-@@ -63,6 +128,16 @@
+@@ -63,6 +134,16 @@
  }
  
  Tuple2<int, int> ReadByte(int fd) {
@@ -1502,7 +1514,7 @@
    unsigned char buf[1];
    ssize_t n = read(fd, &buf, 1);
    if (n < 0) {  // read error
-@@ -80,6 +155,20 @@
+@@ -80,6 +161,20 @@
  Dict<BigStr*, BigStr*>* Environ() {
    auto d = Alloc<Dict<BigStr*, BigStr*>>();
  
@@ -1522,7 +1534,7 @@
 +#endif
    for (char** env = environ; *env; ++env) {
      char* pair = *env;
-@@ -101,7 +190,16 @@
+@@ -101,7 +196,16 @@
  }
  
  int Chdir(BigStr* dest_dir) {
@@ -1539,7 +1551,7 @@
      return 0;  // success
    } else {
      return errno;
-@@ -284,7 +382,13 @@
+@@ -284,7 +388,13 @@
  
  Tuple2<BigStr*, int>* MakeDirCacheKey(BigStr* path) {
    struct stat st;
@@ -1553,7 +1565,7 @@
      throw Alloc<OSError>(errno);
    }
  
-@@ -293,12 +397,24 @@
+@@ -293,12 +403,24 @@
  
  bool IsSameFile(BigStr* path1, BigStr* path2) {
    struct stat st1, st2;
@@ -1578,7 +1590,7 @@
    if (st1.st_dev != st2.st_dev) {
      return false;
    }
-@@ -308,7 +424,15 @@
+@@ -308,7 +430,15 @@
    return true;
  }
  
@@ -1594,7 +1606,7 @@
    if (::unlink(path->data()) < 0) {
      return errno;
    }
-@@ -506,7 +603,11 @@
+@@ -506,7 +609,11 @@
    return s;
  }
  

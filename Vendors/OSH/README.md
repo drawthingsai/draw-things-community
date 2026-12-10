@@ -95,3 +95,10 @@ redirect, and cancellation state remains thread-local. This lets an evaluator
 stay suspended in a long-running external callback while another evaluator
 runs on a different worker without sharing a collector or root stack. The
 thread-local heap releases its objects when that worker exits.
+
+Virtual-input and redirect state is pushed in one call and popped from its
+caller, so the heap objects it refers to (an input's contents, the writers a
+redirection replaced) are held in lists registered as global roots of the
+worker's heap. Stack roots cannot hold them: they are popped by position, so
+when the call that applies a redirection returns, its own stack roots would pop
+the redirection's instead.
