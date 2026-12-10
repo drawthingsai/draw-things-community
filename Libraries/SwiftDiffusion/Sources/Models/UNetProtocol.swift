@@ -132,7 +132,8 @@ extension UNetProtocol {
         .toGPU(0))
     case .sd3, .pixart, .auraflow, .flux1, .sd3Large, .hunyuanVideo, .wan21_1_3b, .wan21_14b,
       .hiDreamI1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b,
-      .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ideogram4, .krea2,
+      .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ideogram4, .ideogram4_6,
+      .krea2,
       .ltx2, .ltx2_3,
       .longcatVideoAvatar1_5,
       .minimaxH3, .minimaxH3Image:
@@ -193,7 +194,7 @@ public func UNetExtractConditions<FloatType: TensorNumeric & BinaryFloatingPoint
   case .kandinsky21, .sdxlBase, .sdxlRefiner, .ssd1b, .svdI2v, .v1, .v2, .wurstchenStageB,
     .wurstchenStageC, .seedvr2_3b, .seedvr2_7b:
     return conditions
-  case .ideogram4:
+  case .ideogram4, .ideogram4_6:
     var extracted =
       Array(conditions[0..<3])
       + conditions[3..<Ideogram4ConditionCount].map {
@@ -207,7 +208,10 @@ public func UNetExtractConditions<FloatType: TensorNumeric & BinaryFloatingPoint
           index..<(index + 1), 0..<shape[1], 0..<shape[2]
         ].copied()
       }
-    if conditions.count > Ideogram4ConditionCount {
+    if version == .ideogram4_6 {
+      // What is left is the reference image tokens, the same at every step.
+      extracted += Array(conditions[Ideogram4ConditionCount...])
+    } else if conditions.count > Ideogram4ConditionCount {
       extracted += Array(
         conditions[
           Ideogram4ConditionCount..<(Ideogram4ConditionCount + 2)])
@@ -668,7 +672,7 @@ public func externalOnDemandPartially(
       .cosmos2_5_2_9b, .ltx2,
       .ltx2_3,
       .seedvr2_3b,
-      .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5:
+      .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5:
       return false
     case .minimaxH3, .minimaxH3Image:
       return true
@@ -682,7 +686,8 @@ public func externalOnDemandPartially(
       .qwenImage2_1, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage,
       .cosmos2_5_2b, .cosmos2_5_2_9b,
       .ltx2,
-      .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+      .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5,
+      .minimaxH3,
       .minimaxH3Image:
       return true
     }
@@ -945,7 +950,7 @@ extension UNetFromNNC {
             includeAudio: false, pddSteps: MiniMaxH3Configuration.imageHeadSigmas.count
           ).1
         })
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       precondition(c.count >= Ideogram4ConditionCount)
       tiledWidth =
         tiledDiffusion.isEnabled ? min(tiledDiffusion.tileSize.width * 8, startWidth) : startWidth
@@ -963,9 +968,13 @@ extension UNetFromNNC {
         unet = ModelBuilderOrModel.modelBuilder(
           ModelBuilder { _, inputs in
             let textShape = inputs[1].shape
+            // Ideogram 4.6 passes its reference image tokens as the last input.
+            let referenceLength =
+              inputs.count > 1 + Ideogram4ConditionCount ? inputs[inputs.count - 1].shape[1] : 0
             return LoRAIdeogram4(
               batchSize: inputs[0].shape[0], height: tiledHeight, width: tiledWidth,
-              textLength: textShape[1], usesFlashAttention: valueOr(useFlashAttention, .scale1),
+              textLength: textShape[1], referenceLength: referenceLength,
+              usesFlashAttention: valueOr(useFlashAttention, .scale1),
               LoRAConfiguration: configuration
             ).1
           })
@@ -973,18 +982,22 @@ extension UNetFromNNC {
         unet = ModelBuilderOrModel.modelBuilder(
           ModelBuilder { _, inputs in
             let textShape = inputs[1].shape
+            // Ideogram 4.6 passes its reference image tokens as the last input.
+            let referenceLength =
+              inputs.count > 1 + Ideogram4ConditionCount ? inputs[inputs.count - 1].shape[1] : 0
             return Ideogram4(
               batchSize: inputs[0].shape[0], height: tiledHeight, width: tiledWidth,
-              textLength: textShape[1], usesFlashAttention: valueOr(useFlashAttention, .scale1)
+              textLength: textShape[1], referenceLength: referenceLength,
+              usesFlashAttention: valueOr(useFlashAttention, .scale1)
             ).1
           })
       }
-      if c.count > Ideogram4ConditionCount {
+      if version == .ideogram4 && c.count > Ideogram4ConditionCount {
         unconditionalUNet = ModelBuilderOrModel.modelBuilder(
           ModelBuilder { _, inputs in
             return Ideogram4(
               batchSize: inputs[0].shape[0], height: tiledHeight, width: tiledWidth, textLength: 0,
-              usesFlashAttention: valueOr(useFlashAttention, .scale1)
+              referenceLength: 0, usesFlashAttention: valueOr(useFlashAttention, .scale1)
             ).1
           })
       }
@@ -2376,7 +2389,7 @@ extension UNetFromNNC {
         .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b,
         .flux3_5b, .mossImage,
         .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-        .ideogram4, .krea2,
+        .ideogram4, .ideogram4_6, .krea2,
         .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }
@@ -2443,7 +2456,7 @@ extension UNetFromNNC {
     case .sd3, .pixart, .auraflow, .flux1, .sd3Large, .hunyuanVideo, .wan21_1_3b, .wan21_14b,
       .hiDreamI1, .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2,
       .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b,
-      .ideogram4, .krea2, .ltx2,
+      .ideogram4, .ideogram4_6, .krea2, .ltx2,
       .ltx2_3,
       .seedvr2_3b,
       .seedvr2_7b, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
@@ -2473,7 +2486,7 @@ extension UNetFromNNC {
       {
         return true
       }
-      if version == .ideogram4 {
+      if version == .ideogram4 || version == .ideogram4_6 {
         if name.contains("-w3-") {
           return true
         }
@@ -2621,7 +2634,7 @@ extension UNetFromNNC {
                 uniqueKeysWithValues: (0..<48).map {
                   return ($0, $0)
                 })
-            case .ideogram4:
+            case .ideogram4, .ideogram4_6:
               return [Int: Int](
                 uniqueKeysWithValues: (0..<34).map {
                   return ($0, $0)
@@ -3082,9 +3095,10 @@ extension UNetFromNNC {
       case .auraflow, .kandinsky21, .pixart, .sd3, .sd3Large, .sdxlBase, .sdxlRefiner, .ssd1b,
         .svdI2v, .v1, .v2, .wurstchenStageB, .wurstchenStageC, .seedvr2_3b, .seedvr2_7b:
         break
-      case .ideogram4:
+      case .ideogram4, .ideogram4_6:
         let imageLength = (originalShape[1] / 2) * (originalShape[2] / 2)
-        let hasUnconditionalConditions = count > Ideogram4ConditionCount
+        // For Ideogram 4.6, what follows is the reference image tokens, which stay as they are.
+        let hasUnconditionalConditions = version == .ideogram4 && count > Ideogram4ConditionCount
         if $0.0 == 1 || (hasUnconditionalConditions && $0.0 == Ideogram4ConditionCount) {
           let shape = $0.1.shape
           guard shape.count == 2, shape[0] == imageLength else { break }
@@ -3566,7 +3580,7 @@ extension UNetFromNNC {
           xInput, timestepInput, textInput,
         ] + (useConditional ? Array(inputs[18..<33]) : Array(inputs[3..<18])))
       return
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       let x = DynamicGraph.Tensor<FloatType>(inputs[0])
       let xShape = x.shape
       let xInput: DynamicGraph.Tensor<FloatType>
@@ -4478,7 +4492,7 @@ extension UNetFromNNC {
         teaCache?.cache(outputs: result, marker: index * 2 + 1)
       }
       return Functional.concat(axis: 0, etUncond, etCond)
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       if let unconditionalUNet = unconditionalUNet {
         precondition(restInputs.count > Ideogram4ConditionCount)
         let shape = firstInput.shape
@@ -5764,7 +5778,7 @@ extension UNetFromNNC {
       .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .minimaxH3Image,
       .cosmos2_5_2b,
       .cosmos2_5_2_9b, .seedvr2_3b, .seedvr2_7b,
-      .ideogram4, .krea2, .longcatVideoAvatar1_5:
+      .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5:
       return (0, 0)
     case .ltx2, .ltx2_3:
       return LTX2ExtractAudioFramesAndHeight(shape)
@@ -5895,7 +5909,7 @@ extension UNetFromNNC {
       .kandinsky21, .qwenImage, .sd3, .sd3Large, .sdxlBase, .sdxlRefiner, .ssd1b,
       .svdI2v, .v1, .v2,
       .wan21_14b, .wan21_1_3b, .zImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .seedvr2_3b,
-      .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5:
+      .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5:
       tileScaleFactor = 8
     case .hiDreamO1:
       tileScaleFactor = 32
@@ -6145,7 +6159,7 @@ extension UNetFromNNC {
         .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b,
         .flux3_5b, .mossImage,
         .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-        .ideogram4, .krea2,
+        .ideogram4, .ideogram4_6, .krea2,
         .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }
@@ -6184,7 +6198,8 @@ extension UNetFromNNC {
     case .v1, .v2, .sd3, .sd3Large, .pixart, .auraflow, .flux1, .sdxlBase, .sdxlRefiner, .ssd1b,
       .svdI2v, .kandinsky21, .wurstchenStageB, .hunyuanVideo, .wan21_1_3b, .wan21_14b, .hiDreamI1,
       .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b,
-      .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ideogram4, .krea2,
+      .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ideogram4, .ideogram4_6,
+      .krea2,
       .ltx2, .ltx2_3,
       .seedvr2_3b,
       .seedvr2_7b,

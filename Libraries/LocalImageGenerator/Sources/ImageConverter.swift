@@ -890,7 +890,8 @@ public enum ImageConverter {
         default:
           return []
         }
-      case .ernieImage, .flux2, .flux2_4b, .flux3_5b, .mossImage, .flux2_9b, .ideogram4:
+      case .ernieImage, .flux2, .flux2_4b, .flux3_5b, .mossImage, .flux2_9b, .ideogram4,
+        .ideogram4_6:
         imageHeight = shape[1] * 8
         imageWidth = shape[2] * 8
         isVideo = false
@@ -1009,6 +1010,7 @@ public enum ImageConverter {
           return []
         }
       case .hunyuanVideo, .kandinsky21, .wan22_5b, .seedvr2_3b, .seedvr2_7b, .ideogram4,
+        .ideogram4_6,
         .wurstchenStageB, .wurstchenStageC:
         return []
       }
@@ -1347,7 +1349,7 @@ public enum ImageConverter {
           || version == .ernieImage
           || version == .flux2 || version == .flux2_4b || version == .flux2_9b
           || version == .flux3_5b || version == .mossImage
-          || version == .ideogram4
+          || version == .ideogram4 || version == .ideogram4_6
           || version == .qwenImage || version == .qwenImage2_1
           || version == .krea2
           || version == .cosmos2_5_2b || version == .cosmos2_5_2_9b
@@ -1499,7 +1501,8 @@ public enum ImageConverter {
             bytes[i * 4 + 2] = UInt8(min(max(Int(b.isFinite ? b : 0), 0), 255))
             bytes[i * 4 + 3] = 255
           }
-        case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ideogram4:
+        case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ideogram4,
+          .ideogram4_6:
           for i in 0..<imageHeight * imageWidth {
             let (v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15) = (
               fp16[i * 32], fp16[i * 32 + 1], fp16[i * 32 + 2], fp16[i * 32 + 3],
@@ -1989,7 +1992,7 @@ public enum ImageConverter {
           json["shift_for_audio"] = configuration.shiftForAudio
           description += ", Audio Shift: \(configuration.shiftForAudio)"
         }
-        if modelVersion == .ideogram4 {
+        if modelVersion == .ideogram4 || modelVersion == .ideogram4_6 {
           json["expand_prompt_to_json"] = configuration.expandPromptToJson
           description +=
             ", Expand Prompt to JSON: \(configuration.expandPromptToJson ? "true" : "false")"

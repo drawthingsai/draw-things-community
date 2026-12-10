@@ -297,7 +297,7 @@ public struct TextualInversionZoo: DownloadZoo {
       count = 1024
     case .kandinsky21, .svdI2v, .wurstchenStageC, .wurstchenStageB, .hunyuanVideo, .wan21_1_3b,
       .wan21_14b, .hiDreamI1, .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage,
-      .ernieImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2,
+      .ernieImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2,
       .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image, .mossImage:
       fatalError()
     }
@@ -337,7 +337,7 @@ public struct TextualInversionZoo: DownloadZoo {
         .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3,
         .seedvr2_3b,
         .seedvr2_7b,
-        .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+        .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }
       guard let anyTensor = $0.read(tensorName) else { return }

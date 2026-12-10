@@ -271,7 +271,7 @@ public final class ControlNetImporter {
       .hiDreamO1, .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
       .ernieImage, .flux2,
       .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-      .ideogram4, .krea2:
+      .ideogram4, .ideogram4_6, .krea2:
       fatalError()
     }
     let c = graph.variable(.CPU, .HWC(2, 77, dim), of: FloatType.self)
@@ -372,7 +372,7 @@ public final class ControlNetImporter {
       .hiDreamO1, .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
       .ernieImage, .flux2,
       .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-      .ideogram4, .krea2:
+      .ideogram4, .ideogram4_6, .krea2:
       fatalError()
     }
 
@@ -425,7 +425,7 @@ public final class ControlNetImporter {
           .cosmos2_5_2_9b, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b,
           .mossImage, .ltx2, .ltx2_3,
           .seedvr2_3b,
-          .seedvr2_7b, .ideogram4, .krea2:
+          .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
           fatalError()
         }
         store.removeAll()

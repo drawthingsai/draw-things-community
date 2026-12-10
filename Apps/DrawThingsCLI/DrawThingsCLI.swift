@@ -1158,6 +1158,14 @@ enum RecommendedSettingsResolver {
       builder.guidanceScale = 1
       builder.sampler = .dDIMTrailing
       builder.shift = 3
+    } else if modelSpecification.version == .ideogram4_6 {
+      // Distilled to 12 steps without guidance. The resolution dependent shift follows the
+      // reference schedule.
+      builder.steps = 12
+      builder.guidanceScale = 1
+      builder.sampler = .eulerATrailing
+      builder.resolutionDependentShift = true
+      builder.shift = 1
     } else if modelSpecification.version == .seedvr2_3b
       || modelSpecification.version == .seedvr2_7b
     {
@@ -1770,7 +1778,7 @@ private func defaultImportScale(for version: ModelVersion, artifactFileName: Str
   case .sdxlBase, .sdxlRefiner, .ssd1b, .hiDreamI1, .hiDreamO1, .qwenImage, .qwenImage2_1, .zImage,
     .ernieImage, .wurstchenStageC, .wurstchenStageB, .sd3, .sd3Large, .auraflow, .flux1, .flux2,
     .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2,
-    .ltx2_3, .ideogram4, .krea2:
+    .ltx2_3, .ideogram4, .ideogram4_6, .krea2:
     return 16
   case .pixart:
     return artifactFileName.contains("512") ? 8 : 16
@@ -1796,7 +1804,7 @@ private func validateCustomTextEncoderSupport(
     .qwenImage2_1, .wan22_5b, .zImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage,
     .cosmos2_5_2b, .cosmos2_5_2_9b,
     .ltx2, .ltx2_3,
-    .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+    .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
     .minimaxH3Image:
     throw ValidationError(
       "Custom text encoder import is not supported for \(ModelZoo.humanReadableNameForVersion(version))."
@@ -1827,7 +1835,8 @@ private func projectedImportedOutputFiles(
       .qwenImage2_1, .wan22_5b, .zImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage,
       .cosmos2_5_2b, .cosmos2_5_2_9b,
       .ltx2,
-      .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+      .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5,
+      .minimaxH3,
       .minimaxH3Image:
       break
     }

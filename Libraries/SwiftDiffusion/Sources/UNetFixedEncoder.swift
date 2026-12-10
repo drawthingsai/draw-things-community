@@ -59,7 +59,7 @@ extension UNetFixedEncoder {
       .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b,
       .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2, .ltx2_3,
       .seedvr2_3b, .seedvr2_7b,
-      .ideogram4,
+      .ideogram4, .ideogram4_6,
       .krea2,
       .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
       return true
@@ -208,7 +208,7 @@ extension UNetFixedEncoder {
       .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2,
       .ltx2_3, .seedvr2_3b,
       .seedvr2_7b,
-      .ideogram4,
+      .ideogram4, .ideogram4_6,
       .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
       return []
     case .v1, .v2, .kandinsky21:
@@ -494,7 +494,7 @@ extension UNetFixedEncoder {
         weightsCache.attach("\(filePath):[fixed]\(suffix)", from: unetFixed.parameters)
       }
       return ([context, rotary] + fixedConditions.dropFirst(), nil)
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       let c0 = textEncoding[0]
       let featureLength = c0.shape[2]
       let useUnconditionalDiT =
@@ -534,6 +534,34 @@ extension UNetFixedEncoder {
         Ideogram4IndicatorIDs(textLength: textLength, imageLength: 0).toGPU(0))
       let imageIndicatorIDs = graph.variable(
         Ideogram4IndicatorIDs(textLength: 0, imageLength: imageLength).toGPU(0))
+      // Ideogram 4.6 takes reference images as tokens of 4x4 latents, each at its own size.
+      let hasReferenceIndicator = version == .ideogram4_6
+      let referenceSizes: [(height: Int, width: Int)] =
+        hasReferenceIndicator
+        ? referenceImages.map { (height: $0.shape[1] / 4, width: $0.shape[2] / 4) } : []
+      let referenceLength = referenceSizes.reduce(0) { $0 + $1.height * $1.width }
+      var referenceInputs = [DynamicGraph.AnyTensor]()
+      if referenceLength > 0 {
+        var referenceLatents = graph.variable(
+          .GPU(0), .HWC(batchSize, referenceLength, 512), of: FloatType.self)
+        var referenceOffset = 0
+        for (referenceImage, referenceSize) in zip(referenceImages, referenceSizes) {
+          let length = referenceSize.height * referenceSize.width
+          let tokens = referenceImage.reshaped(
+            format: .NHWC, shape: [1, referenceSize.height, 4, referenceSize.width, 4, 32]
+          ).permuted(0, 1, 3, 2, 4, 5).contiguous().reshaped(.HWC(1, length, 512))
+          for i in 0..<batchSize {
+            referenceLatents[i..<(i + 1), referenceOffset..<(referenceOffset + length), 0..<512] =
+              tokens
+          }
+          referenceOffset += length
+        }
+        referenceInputs = [
+          referenceLatents,
+          graph.variable(
+            Ideogram4IndicatorIDs(textLength: referenceLength, imageLength: 0).toGPU(0)),
+        ]
+      }
       let unetFixed: Model
       let (rankOfLoRA, filesRequireMerge) = LoRALoader.rank(
         graph, of: lora.map { $0.file }, modelFile: filePath)
@@ -547,17 +575,23 @@ extension UNetFixedEncoder {
         let keys = LoRALoader.keys(graph, of: lora.map { $0.file }, modelFile: filePath)
         configuration.keys = keys
         (_, unetFixed) = LoRAIdeogram4Fixed(
-          timesteps: timesteps.count, LoRAConfiguration: configuration)
+          timesteps: timesteps.count, hasReferenceIndicator: hasReferenceIndicator,
+          referenceLength: referenceLength, LoRAConfiguration: configuration)
       } else {
-        (_, unetFixed) = Ideogram4Fixed(timesteps: timesteps.count)
+        (_, unetFixed) = Ideogram4Fixed(
+          timesteps: timesteps.count, hasReferenceIndicator: hasReferenceIndicator,
+          referenceLength: referenceLength)
       }
       unetFixed.maxConcurrency = .limit(4)
-      let fixedInputs: [DynamicGraph.AnyTensor] = [
-        c, textIndicatorIDs, imageIndicatorIDs, timeEmbeds,
-      ]
+      let fixedInputs: [DynamicGraph.AnyTensor] =
+        [
+          c, textIndicatorIDs, imageIndicatorIDs, timeEmbeds,
+        ] + referenceInputs
       unetFixed.compile(inputs: fixedInputs)
+      // With reference images, the reference projection is loaded too, differentiate that.
+      let suffix = referenceLength > 0 ? ":ref" : ""
       let loadedFromWeightsCache = weightsCache.detach(
-        "\(filePath):[fixed]", to: unetFixed.parameters)
+        "\(filePath):[fixed]\(suffix)", to: unetFixed.parameters)
       graph.openStore(
         filePath, flags: .readOnly, externalStore: TensorData.externalStore(filePath: filePath)
       ) { store in
@@ -575,6 +609,9 @@ extension UNetFixedEncoder {
                 name, dataType, format, shape in
                 if name.contains("t-indicator_embedding-0-0") {
                   return .continue("indicator_embedding")
+                }
+                if name.contains("t-reference_indicator_embedding-0-0") {
+                  return .continue("reference_indicator_embedding")
                 }
                 let result = loader.concatenateLoRA(
                   graph, LoRAMapping: mapping, filesRequireMerge: filesRequireMerge, name: name,
@@ -603,6 +640,9 @@ extension UNetFixedEncoder {
                 if name.contains("t-indicator_embedding-0-0") {
                   return .continue("indicator_embedding")
                 }
+                if name.contains("t-reference_indicator_embedding-0-0") {
+                  return .continue("reference_indicator_embedding")
+                }
                 return loader.mergeLoRA(
                   graph, name: name, store: store, dataType: dataType, shape: shape,
                   of: FloatType.self)
@@ -617,30 +657,38 @@ extension UNetFixedEncoder {
             if name.contains("t-indicator_embedding-0-0") {
               return .continue("indicator_embedding")
             }
+            if name.contains("t-reference_indicator_embedding-0-0") {
+              return .continue("reference_indicator_embedding")
+            }
             return .continue(name)
           }
         }
       }
       let fixedConditions = unetFixed(
-        inputs: c, [textIndicatorIDs, imageIndicatorIDs, timeEmbeds]
+        inputs: c, Array(fixedInputs[1...])
       ).map { $0.as(of: FloatType.self) }
       if lora.isEmpty || (shouldRunLoRASeparately && filesRequireMerge.isEmpty) {
-        weightsCache.attach("\(filePath):[fixed]", from: unetFixed.parameters)
+        weightsCache.attach("\(filePath):[fixed]\(suffix)", from: unetFixed.parameters)
       }
       let maxTextLength =
         useUnconditionalDiT
         ? tokenLengthCond
         : (isCfgEnabled ? max(tokenLengthUncond, tokenLengthCond) : tokenLengthCond)
+      // The reference images sit right after the prompt, as in the reference implementation. A
+      // negative prompt sees them at the same positions.
       let rotary = graph.variable(
         Ideogram4RotaryPositionEmbedding(
-          textLength: maxTextLength, gridHeight: h, gridWidth: w, of: FloatType.self
+          textLength: maxTextLength, gridHeight: h, gridWidth: w,
+          referenceSizes: referenceSizes, referencePosition: tokenLengthCond,
+          of: FloatType.self
         ).toGPU(0))
       let conditionalConditions =
         [fixedConditions[0], fixedConditions[1], rotary] + Array(fixedConditions[2...])
       guard useUnconditionalDiT else { return (conditionalConditions, nil) }
 
       let (_, unconditionalFixed) = Ideogram4Fixed(
-        timesteps: timesteps.count, hasTextConditioning: false)
+        timesteps: timesteps.count, hasTextConditioning: false, hasReferenceIndicator: false,
+        referenceLength: 0)
       unconditionalFixed.maxConcurrency = .limit(4)
       let unconditionalFixedInputs: [DynamicGraph.AnyTensor] = [imageIndicatorIDs, timeEmbeds]
       unconditionalFixed.compile(inputs: unconditionalFixedInputs)
@@ -1239,7 +1287,7 @@ extension UNetFixedEncoder {
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2,
         .ltx2_3, .seedvr2_3b,
         .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }

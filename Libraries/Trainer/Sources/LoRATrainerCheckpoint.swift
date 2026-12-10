@@ -75,7 +75,7 @@ extension LoRATrainerCheckpoint {
           if let textEmbedding2 = textEmbedding2 {
             $0.write("string_to_param_clip_l", variable: textEmbedding2)
           }
-        case .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2:
+        case .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
           fatalError()
         }
       }
@@ -108,7 +108,7 @@ extension LoRATrainerCheckpoint {
         .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .krea2:
         modelName = "dit"
       case .auraflow, .kandinsky21, .svdI2v, .wurstchenStageC, .wurstchenStageB, .seedvr2_3b,
-        .seedvr2_7b, .ideogram4:
+        .seedvr2_7b, .ideogram4, .ideogram4_6:
         fatalError()
       }
       $0.write(modelName, model: unet) { name, _ in
@@ -145,7 +145,7 @@ extension LoRATrainerCheckpoint {
           if let textEmbedding2 = textEmbedding2 {
             store.write("string_to_param_clip_l", variable: textEmbedding2)
           }
-        case .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2:
+        case .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
           fatalError()
         }
       }
@@ -163,7 +163,7 @@ extension LoRATrainerCheckpoint {
           .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
           .ernieImage, .flux2,
           .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-          .ideogram4,
+          .ideogram4, .ideogram4_6,
           .krea2:
           fatalError()
         case .sdxlBase, .ssd1b, .sdxlRefiner:
@@ -305,7 +305,7 @@ extension LoRATrainerCheckpoint {
         modelName = "dit"
       case .auraflow, .kandinsky21, .svdI2v, .wurstchenStageC, .wurstchenStageB, .hunyuanVideo,
         .wan21_1_3b, .wan21_14b, .hiDreamI1, .hiDreamO1, .qwenImage2_1, .wan22_5b, .ltx2, .ltx2_3,
-        .seedvr2_3b, .seedvr2_7b, .ideogram4:
+        .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6:
         fatalError()
       case .ssd1b:
         UNetMapping = LoRAMapping.SDUNetXLSSD1B
@@ -355,7 +355,7 @@ extension LoRATrainerCheckpoint {
           if let textEmbedding2 = exponentialMovingAverage.textEmbedding2 {
             store.write("string_to_param_clip_l", tensor: textEmbedding2)
           }
-        case .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2:
+        case .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
           fatalError()
         }
       }
@@ -373,7 +373,7 @@ extension LoRATrainerCheckpoint {
           .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
           .ernieImage, .flux2,
           .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-          .ideogram4,
+          .ideogram4, .ideogram4_6,
           .krea2:
           fatalError()
         case .sdxlBase, .ssd1b, .sdxlRefiner:
@@ -522,7 +522,7 @@ extension LoRATrainerCheckpoint {
         modelName = "dit"
       case .auraflow, .kandinsky21, .svdI2v, .wurstchenStageC, .wurstchenStageB, .hunyuanVideo,
         .wan21_1_3b, .wan21_14b, .hiDreamI1, .hiDreamO1, .qwenImage2_1, .wan22_5b, .ltx2, .ltx2_3,
-        .seedvr2_3b, .seedvr2_7b, .ideogram4:
+        .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6:
         fatalError()
       case .ssd1b:
         UNetMapping = LoRAMapping.SDUNetXLSSD1B

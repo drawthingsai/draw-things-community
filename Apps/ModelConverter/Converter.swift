@@ -175,7 +175,7 @@ struct Converter: ParsableCommand {
       if autoencoder == nil {
         autoencoder = "flux_2_vae_f16.ckpt"
       }
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       textEncoder =
         fileNames.first {
           $0.hasSuffix("_qwen_3_vl_8b_instruct_f16.ckpt")

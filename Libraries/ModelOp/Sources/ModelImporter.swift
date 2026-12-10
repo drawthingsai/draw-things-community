@@ -492,10 +492,12 @@ public final class ModelImporter {
       expectedTotalAccess = 402
       isDiffusersFormat = false
     } else if isIdeogram4 {
-      modelVersion = .ideogram4
-      modifier = .none
+      // Ideogram 4.6 has a projection for its reference images.
+      let isIdeogram4_6 = stateDict.keys.contains { $0.contains("ref_latent_proj.weight") }
+      modelVersion = isIdeogram4_6 ? .ideogram4_6 : .ideogram4
+      modifier = isIdeogram4_6 ? .kontext : .none
       inputDim = 32
-      expectedTotalAccess = 526
+      expectedTotalAccess = isIdeogram4_6 ? 529 : 526
       isDiffusersFormat = stateDict.keys.contains {
         $0.contains("layers.33.attention.to_q.weight")
       }
@@ -604,7 +606,7 @@ public final class ModelImporter {
         throw Error.noTextEncoder
       case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage:
         throw Error.noTextEncoder
-      case .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2, .minimaxH3:
+      case .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .minimaxH3:
         throw Error.noTextEncoder
       case .kandinsky21:
         fatalError()
@@ -682,7 +684,7 @@ public final class ModelImporter {
             .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
             .ernieImage, .flux2,
             .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-            .ideogram4,
+            .ideogram4, .ideogram4_6,
             .krea2:
             fatalError()
           }
@@ -730,7 +732,7 @@ public final class ModelImporter {
               .flux3_5b, .mossImage, .ltx2, .ltx2_3,
               .seedvr2_3b,
               .seedvr2_7b,
-              .ideogram4, .krea2:
+              .ideogram4, .ideogram4_6, .krea2:
               fatalError()
             }
           }
@@ -905,7 +907,7 @@ public final class ModelImporter {
     case .flux3_5b:
       conditionalLength = 20480
       batchSize = 1
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       conditionalLength = 13 * 4_096
       batchSize = 1
     case .krea2:
@@ -1000,7 +1002,7 @@ public final class ModelImporter {
           .flux2_4b, .flux3_5b,
           .mossImage,
           .ltx2,
-          .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2:
+          .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
           vectors = []
         case .kandinsky21, .v1, .v2:
           fatalError()
@@ -1231,7 +1233,10 @@ public final class ModelImporter {
           + (0..<7).map { _ in
             graph.variable(.CPU, .HWC(1, 1, 6_144), of: FloatType.self)
           }
-      case .ideogram4:
+      case .ideogram4, .ideogram4_6:
+        // Ideogram 4.6 is built with a reference image so its projection is imported.
+        let referenceSizes: [(height: Int, width: Int)] =
+          modelVersion == .ideogram4_6 ? [(height: 16, width: 16)] : []
         cArr =
           [
             graph.variable(.CPU, .HWC(1, 32, 4_608), of: FloatType.self),
@@ -1239,10 +1244,14 @@ public final class ModelImporter {
             graph.variable(
               Tensor<FloatType>(
                 from: Ideogram4RotaryPositionEmbedding(
-                  textLength: 32, gridHeight: 32, gridWidth: 32, of: FloatType.self))),
+                  textLength: 32, gridHeight: 32, gridWidth: 32, referenceSizes: referenceSizes,
+                  referencePosition: 32, of: FloatType.self))),
           ]
           + (0..<(34 * 4 + 1)).map { _ in
             graph.variable(.CPU, .WC(1, 4_608), of: FloatType.self)
+          }
+          + referenceSizes.map {
+            graph.variable(.CPU, .HWC(1, $0.height * $0.width, 4_608), of: FloatType.self)
           }
       case .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b:
         fatalError()
@@ -1543,10 +1552,14 @@ public final class ModelImporter {
           channels: 3072, layers: (5, 28), usesFlashAttention: .scale1)
         (unetFixedMapper, unetFixed) = Flux3Fixed(
           timesteps: 1, channels: 3072, referenceSizes: [(height: 32, width: 32)], flowMap: true)
-      case .ideogram4:
+      case .ideogram4, .ideogram4_6:
+        let referenceLength = modelVersion == .ideogram4_6 ? 16 * 16 : 0
         (unetMapper, unet) = Ideogram4(
-          batchSize: 1, height: 64, width: 64, textLength: 32, usesFlashAttention: .scale1)
-        (unetFixedMapper, unetFixed) = Ideogram4Fixed(timesteps: 1)
+          batchSize: 1, height: 64, width: 64, textLength: 32, referenceLength: referenceLength,
+          usesFlashAttention: .scale1)
+        (unetFixedMapper, unetFixed) = Ideogram4Fixed(
+          timesteps: 1, hasReferenceIndicator: modelVersion == .ideogram4_6,
+          referenceLength: referenceLength)
       case .krea2:
         (unetMapper, unet) = Krea2(
           batchSize: 1, height: 64, width: 64, textLength: 32, usesFlashAttention: .scale1)
@@ -1753,19 +1766,28 @@ public final class ModelImporter {
           graph.variable(.CPU, .HWC(1, 1, 256), of: FloatType.self),
         ]
         tEmb = nil
-      case .ideogram4:
-        crossattn = [
-          graph.variable(.CPU, .HWC(1, 32, 13 * 4_096), of: FloatType.self),
-          graph.variable(
-            Tensor<Int32>(
-              from: Ideogram4IndicatorIDs(textLength: 32, imageLength: 0))),
-          graph.variable(
-            Tensor<Int32>(
-              from: Ideogram4IndicatorIDs(textLength: 0, imageLength: 32 * 32))),
-          graph.variable(
-            Tensor<FloatType>(
-              from: Ideogram4TimeEmbedding(timestep: 0, of: FloatType.self))),
-        ]
+      case .ideogram4, .ideogram4_6:
+        let referenceInputs: [DynamicGraph.AnyTensor] =
+          modelVersion == .ideogram4_6
+          ? [
+            graph.variable(.CPU, .HWC(1, 16 * 16, 512), of: FloatType.self),
+            graph.variable(
+              Tensor<Int32>(
+                from: Ideogram4IndicatorIDs(textLength: 16 * 16, imageLength: 0))),
+          ] : []
+        crossattn =
+          [
+            graph.variable(.CPU, .HWC(1, 32, 13 * 4_096), of: FloatType.self),
+            graph.variable(
+              Tensor<Int32>(
+                from: Ideogram4IndicatorIDs(textLength: 32, imageLength: 0))),
+            graph.variable(
+              Tensor<Int32>(
+                from: Ideogram4IndicatorIDs(textLength: 0, imageLength: 32 * 32))),
+            graph.variable(
+              Tensor<FloatType>(
+                from: Ideogram4TimeEmbedding(timestep: 0, of: FloatType.self))),
+          ] + referenceInputs
         tEmb = nil
       case .krea2:
         crossattn = [
@@ -1913,7 +1935,7 @@ public final class ModelImporter {
             stateDict[String(key.dropFirst(4))] = value
           }
         }
-      } else if modelVersion == .ideogram4 {
+      } else if modelVersion == .ideogram4 || modelVersion == .ideogram4_6 {
         // Remove the model.diffusion_model / model prefix.
         for (key, value) in stateDict {
           if key.hasPrefix("model.diffusion_model.") {
@@ -2066,7 +2088,7 @@ public final class ModelImporter {
             .cosmos2_5_2_9b, .auraflow, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b,
             .flux3_5b, .ltx2, .ltx2_3,
             .longcatVideoAvatar1_5,
-            .ideogram4, .krea2, .minimaxH3:
+            .ideogram4, .ideogram4_6, .krea2, .minimaxH3:
             let inputs: [DynamicGraph.Tensor<FloatType>] =
               [xTensor] + (tEmb.map { [$0] } ?? []) + cArr
             unet.compile(inputs: inputs)
@@ -2258,16 +2280,20 @@ public final class ModelImporter {
                     let _ = interrupt()
                     return "__\(modelPrefixFixed)__[\($0)]"
                   }
-                } else if let name = value.first, modelVersion == .ideogram4,
+                } else if let name = value.first,
+                  modelVersion == .ideogram4 || modelVersion == .ideogram4_6,
                   name == "t-indicator_embedding-0-0"
+                    || name == "t-reference_indicator_embedding-0-0"
                 {
+                  // The indicator embeddings are stored under their own names.
                   value.write(
                     graph: graph,
                     to: store, tensor: tensor, format: value.format, isDiagonalUp: false,
                     isDiagonalDown: false
                   ) { _ in
                     let _ = interrupt()
-                    return "indicator_embedding"
+                    return name == "t-indicator_embedding-0-0"
+                      ? "indicator_embedding" : "reference_indicator_embedding"
                   }
                   let _ = interrupt()
                 } else if !value.isEmpty {
@@ -2470,6 +2496,10 @@ public final class ModelImporter {
           }
         case .ideogram4:
           if $0.keys.count != 730 {
+            throw Error.tensorWritesFailed
+          }
+        case .ideogram4_6:
+          if $0.keys.count != 733 {
             throw Error.tensorWritesFailed
           }
         case .krea2:
@@ -2765,7 +2795,7 @@ extension ModelImporter {
       }
     case .seedvr2_3b, .seedvr2_7b:
       textEncoder = nil
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       textEncoder = fileNames.first {
         $0.hasSuffix("_qwen_3_vl_8b_instruct_f16.ckpt")
           || $0.hasSuffix("_qwen_3_vl_8b_instruct_q8p.ckpt")
@@ -2879,7 +2909,7 @@ extension ModelImporter {
             file: "wurstchen_3.0_stage_c_effnet_previewer_f32_f16.ckpt"
           ))
       }
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       if specification.textEncoder == nil {
         specification.textEncoder = "qwen_3_vl_8b_instruct_q8p.ckpt"
       }

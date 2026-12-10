@@ -33,6 +33,7 @@ public enum ModelVersion: String, Codable {
   case cosmos2_5_2b = "cosmos2.5_2b"
   case cosmos2_5_2_9b = "cosmos2.5_2.9b"
   case ideogram4 = "ideogram_4"
+  case ideogram4_6 = "ideogram_4.6"
   case krea2 = "krea_2"
   case ltx2 = "ltx2"
   case ltx2_3 = "ltx2.3"
@@ -542,7 +543,7 @@ func isBatchEnabled(_ version: ModelVersion) -> Bool {
     .sdxlRefiner, .ssd1b, .v1, .v2, .wurstchenStageB, .wurstchenStageC, .qwenImage, .qwenImage2_1,
     .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b,
     .cosmos2_5_2_9b,
-    .ideogram4,
+    .ideogram4, .ideogram4_6,
     .krea2:
     return true
   case .hunyuanVideo, .svdI2v, .wan21_14b, .wan21_1_3b, .wan22_5b, .ltx2, .ltx2_3, .seedvr2_3b,

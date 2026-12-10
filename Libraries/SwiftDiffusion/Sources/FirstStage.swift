@@ -196,7 +196,7 @@ extension FirstStage {
       .wurstchenStageB, .sd3, .pixart, .auraflow, .flux1, .sd3Large, .hunyuanVideo, .wan21_1_3b,
       .wan21_14b, .hiDreamI1, .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage,
       .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b,
-      .cosmos2_5_2_9b, .ideogram4,
+      .cosmos2_5_2_9b, .ideogram4, .ideogram4_6,
       .krea2,
       .seedvr2_3b,
       .seedvr2_7b, .longcatVideoAvatar1_5, .minimaxH3Image:
@@ -215,7 +215,7 @@ extension FirstStage {
           .NHWC(1, 1, 1, latentsStd.count)))
       if version == .ernieImage || version == .flux2 || version == .flux2_9b || version == .flux2_4b
         || version == .flux3_5b || version == .mossImage
-        || version == .ideogram4
+        || version == .ideogram4 || version == .ideogram4_6
       {
         // FLUX.2 is different, it needs to first reshape x and then apply the scaling.
         let shape = x.shape
@@ -265,7 +265,7 @@ extension FirstStage {
     case .v1, .v2, .sd3, .sd3Large, .pixart, .auraflow, .flux1, .sdxlBase, .sdxlRefiner, .ssd1b,
       .svdI2v, .kandinsky21, .hiDreamI1, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b,
       .flux3_5b, .mossImage,
-      .ideogram4:
+      .ideogram4, .ideogram4_6:
       scaleFactor = 8
       scaleFactorZ = 1
     case .hiDreamO1:
@@ -532,7 +532,7 @@ extension FirstStage {
       }
       outputChannels = 3
       causalAttentionMask = nil
-    case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ideogram4:
+    case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ideogram4, .ideogram4_6:
       let startWidth = tiledDecoding ? decodingTileSize.width : startWidth
       let startHeight = tiledDecoding ? decodingTileSize.height : startHeight
       let decoderUsesFlashAttention =
@@ -1161,7 +1161,7 @@ extension FirstStage {
           .wan21_14b, .hiDreamI1, .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage,
           .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b,
           .cosmos2_5_2_9b,
-          .ideogram4, .krea2,
+          .ideogram4, .ideogram4_6, .krea2,
           .seedvr2_3b,
           .seedvr2_7b, .longcatVideoAvatar1_5, .minimaxH3Image:
           audio = nil
@@ -1297,7 +1297,7 @@ extension FirstStage {
         .wurstchenStageB, .sd3, .pixart, .auraflow, .flux1, .sd3Large, .hunyuanVideo, .wan21_1_3b,
         .wan21_14b, .hiDreamI1, .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage,
         .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b,
-        .cosmos2_5_2_9b, .ideogram4,
+        .cosmos2_5_2_9b, .ideogram4, .ideogram4_6,
         .krea2,
         .ltx2,
         .ltx2_3, .seedvr2_3b, .seedvr2_7b, .longcatVideoAvatar1_5:
@@ -1462,7 +1462,7 @@ extension FirstStage {
           .NHWC(1, 1, 1, latentsStd.count)))
       if version == .ernieImage || version == .flux2 || version == .flux2_9b || version == .flux2_4b
         || version == .flux3_5b || version == .mossImage
-        || version == .ideogram4
+        || version == .ideogram4 || version == .ideogram4_6
       {
         // FLUX.2 is different, it needs to first reshape x and then apply the scaling.
         let shape = x.shape
@@ -1548,7 +1548,7 @@ extension FirstStage {
     case .v1, .v2, .sd3, .sd3Large, .pixart, .auraflow, .flux1, .sdxlBase, .sdxlRefiner, .ssd1b,
       .svdI2v, .kandinsky21, .hiDreamI1, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b,
       .flux3_5b, .mossImage,
-      .ideogram4:
+      .ideogram4, .ideogram4_6:
       scaleFactor = 8
       scaleFactorZ = 1
     case .hiDreamO1:
@@ -1705,7 +1705,7 @@ extension FirstStage {
     case .hiDreamO1:
       // No need to initialize anything.
       return (hiDreamO1Patchify(x), nil)
-    case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ideogram4:
+    case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ideogram4, .ideogram4_6:
       let startWidth = tiledEncoding ? encodingTileSize.width : startWidth
       let startHeight = tiledEncoding ? encodingTileSize.height : startHeight
       let encoderUsesFlashAttention = usesFlashAttention && startWidth * startHeight >= 256 * 176

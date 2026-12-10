@@ -387,7 +387,7 @@ extension ControlModel {
       .qwenImage2_1, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage,
       .cosmos2_5_2b, .cosmos2_5_2_9b,
       .seedvr2_3b,
-      .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5:
+      .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5:
       tiledHeight =
         tiledDiffusion.isEnabled
         ? min(tiledDiffusion.tileSize.height * 8, startHeight) : startHeight
@@ -611,7 +611,7 @@ extension ControlModel {
           .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b,
           .ltx2, .ltx2_3, .seedvr2_3b,
           .seedvr2_7b,
-          .ideogram4,
+          .ideogram4, .ideogram4_6,
           .krea2:
           break
         }
@@ -935,7 +935,7 @@ extension ControlModel {
           .cosmos2_5_2_9b, .ltx2, .ltx2_3,
           .seedvr2_3b,
           .seedvr2_7b,
-          .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+          .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
           fatalError()
         }
       }
@@ -971,7 +971,7 @@ extension ControlModel {
           .cosmos2_5_2_9b, .ltx2, .ltx2_3,
           .seedvr2_3b,
           .seedvr2_7b,
-          .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+          .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
           fatalError()
         }
       }
@@ -994,7 +994,7 @@ extension ControlModel {
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b,
         .ltx2, .ltx2_3, .seedvr2_3b,
         .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }
@@ -1051,7 +1051,8 @@ extension ControlModel {
               .cosmos2_5_2b, .cosmos2_5_2_9b,
               .ltx2, .ltx2_3,
               .seedvr2_3b,
-              .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+              .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+              .minimaxH3Image:
               fatalError()
             }
           }
@@ -1090,7 +1091,7 @@ extension ControlModel {
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b,
         .ltx2, .ltx2_3, .seedvr2_3b,
         .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }
@@ -1125,7 +1126,7 @@ extension ControlModel {
           .cosmos2_5_2_9b, .ltx2, .ltx2_3,
           .seedvr2_3b,
           .seedvr2_7b,
-          .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+          .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
           fatalError()
         }
       }
@@ -1148,7 +1149,7 @@ extension ControlModel {
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b,
         .ltx2, .ltx2_3, .seedvr2_3b,
         .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }
@@ -1206,7 +1207,8 @@ extension ControlModel {
               .cosmos2_5_2b, .cosmos2_5_2_9b,
               .ltx2, .ltx2_3,
               .seedvr2_3b,
-              .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+              .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+              .minimaxH3Image:
               fatalError()
             }
           }
@@ -1331,7 +1333,7 @@ extension ControlModel {
           .cosmos2_5_2_9b, .ltx2, .ltx2_3,
           .seedvr2_3b,
           .seedvr2_7b,
-          .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+          .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
           fatalError()
         }
       }
@@ -1354,7 +1356,7 @@ extension ControlModel {
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b,
         .ltx2, .ltx2_3, .seedvr2_3b,
         .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }
@@ -1415,7 +1417,8 @@ extension ControlModel {
               .cosmos2_5_2b, .cosmos2_5_2_9b,
               .ltx2, .ltx2_3,
               .seedvr2_3b,
-              .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+              .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+              .minimaxH3Image:
               fatalError()
             }
           }
@@ -1522,7 +1525,8 @@ extension ControlModel {
           .cosmos2_5_2_9b, .ltx2,
           .ltx2_3,
           .seedvr2_3b,
-          .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+          .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+          .minimaxH3Image:
           fatalError()
         }
       }
@@ -1541,7 +1545,7 @@ extension ControlModel {
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b,
         .ltx2, .ltx2_3, .seedvr2_3b,
         .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
       }
@@ -1843,7 +1847,8 @@ extension ControlModel {
       .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b,
       .mossImage,
       .cosmos2_5_2b, .cosmos2_5_2_9b,
-      .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2, .minimaxH3, .minimaxH3Image:
+      .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .minimaxH3,
+      .minimaxH3Image:
       fatalError()
     }
     for emptyControl in emptyControls {
@@ -1993,7 +1998,7 @@ extension ControlModel {
       .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b,
       .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2, .ltx2_3,
       .seedvr2_3b, .seedvr2_7b,
-      .ideogram4,
+      .ideogram4, .ideogram4_6,
       .krea2,
       .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
       fatalError()
@@ -2394,7 +2399,7 @@ extension ControlModel {
       .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b,
       .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2, .ltx2_3,
       .seedvr2_3b, .seedvr2_7b,
-      .ideogram4,
+      .ideogram4, .ideogram4_6,
       .krea2,
       .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
       fatalError()
@@ -2551,7 +2556,7 @@ extension ControlModel {
         .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b,
         .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2, .ltx2_3,
         .seedvr2_3b, .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2,
         .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
         fatalError()
@@ -2638,7 +2643,8 @@ extension ControlModel {
         .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b,
         .mossImage,
         .cosmos2_5_2b, .cosmos2_5_2_9b,
-        .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2, .minimaxH3, .minimaxH3Image:
+        .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .minimaxH3,
+        .minimaxH3Image:
         fatalError()
       }
     }
@@ -2787,7 +2793,7 @@ extension ControlModel {
       .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .ltx2,
       .ltx2_3, .seedvr2_3b,
       .seedvr2_7b,
-      .ideogram4,
+      .ideogram4, .ideogram4_6,
       .krea2, .longcatVideoAvatar1_5:
       break
     }

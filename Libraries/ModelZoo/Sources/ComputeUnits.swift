@@ -99,7 +99,7 @@ public enum ComputeUnits {
       .cosmos2_5_2_9b,
       .hiDreamI1,
       .hiDreamO1,
-      .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2:
+      .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
       return (max(1, Int(configuration.batchSize)) * cfgChannels, 1)
     case .svdI2v:
       return (cfgChannels, max(1, Int(configuration.numFrames)))
@@ -149,7 +149,7 @@ public enum ComputeUnits {
       return 256
     case .qwenImage, .qwenImage2_1, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b,
       .mossImage,
-      .ideogram4:
+      .ideogram4, .ideogram4_6:
       return 512
     case .krea2:
       return 256
@@ -486,12 +486,15 @@ public enum ComputeUnits {
       let fixedCount = ErnieImageFixedInstructionCount(
         batchSize: 1, textLength: baseTokenLength, channels: 4_096)
       return (main: mainCount * batchSize, fixed: fixedCount * batchSize)
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
+      // An Ideogram 4.6 reference image is tokens of 4x4 latents, a quarter of the 2x2 count.
+      let referenceLength = context.modelVersion == .ideogram4_6 ? referenceSequenceLength / 4 : 0
       let mainCount = Ideogram4InstructionCount(
         batchSize: 1, height: startHeight, width: startWidth, textLength: baseTokenLength,
-        channels: 4_608, layers: 34, intermediateSize: 12_288)
+        referenceLength: referenceLength, channels: 4_608, layers: 34, intermediateSize: 12_288)
       let fixedCount = Ideogram4FixedInstructionCount(
-        timesteps: 1, batchSize: 1, textLength: baseTokenLength, channels: 4_608, layers: 34)
+        timesteps: 1, batchSize: 1, textLength: baseTokenLength, referenceLength: referenceLength,
+        channels: 4_608, layers: 34)
       return (main: mainCount * batchSize, fixed: fixedCount * batchSize)
     case .krea2:
       let fixedTextLength: (Int, Int) =

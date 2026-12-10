@@ -22,14 +22,14 @@ private func Ideogram4TransformerBlockInstructionCount(
 }
 
 public func Ideogram4InstructionCount(
-  batchSize: Int, height: Int, width: Int, textLength: Int,
+  batchSize: Int, height: Int, width: Int, textLength: Int, referenceLength: Int,
   channels: Int = 4_608, layers: Int = 34, intermediateSize: Int = 12_288
 ) -> Int {
   precondition(height % 2 == 0 && width % 2 == 0)
   let patchHeight = height / 2
   let patchWidth = width / 2
   let imageLength = patchHeight * patchWidth
-  let totalLength = imageLength + textLength
+  let totalLength = imageLength + referenceLength + textLength
   var total = 0
 
   total += DenseInstructionCount(rows: batchSize * imageLength, input: 128, output: channels)
@@ -47,13 +47,15 @@ public func Ideogram4InstructionCount(
 }
 
 public func Ideogram4FixedInstructionCount(
-  timesteps: Int, batchSize: Int, textLength: Int, textInputChannels: Int = 4_096 * 13,
-  channels: Int = 4_608, layers: Int = 34, modulationSize: Int = 512
+  timesteps: Int, batchSize: Int, textLength: Int, referenceLength: Int,
+  textInputChannels: Int = 4_096 * 13, channels: Int = 4_608, layers: Int = 34,
+  modulationSize: Int = 512
 ) -> Int {
   var total = 0
 
   total += DenseInstructionCount(
     rows: batchSize * textLength, input: textInputChannels, output: channels)
+  total += DenseInstructionCount(rows: batchSize * referenceLength, input: 512, output: channels)
   total += DenseInstructionCount(rows: timesteps, input: channels, output: channels)
   total += DenseInstructionCount(rows: timesteps, input: channels, output: channels)
   total += DenseInstructionCount(rows: timesteps, input: channels, output: modulationSize)

@@ -154,7 +154,7 @@ public enum LoRAExporter {
       textualInversionExport = ("string_to_param_mistral3", "mistral3")
     case .flux2:
       fatalError()
-    case .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2:
+    case .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
       fatalError()
     case .kandinsky21, .svdI2v, .wurstchenStageC, .wurstchenStageB:
       fatalError()
@@ -197,6 +197,7 @@ public enum LoRAExporter {
       .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
       .ernieImage, .flux2, .flux2_9b,
       .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4,
+      .ideogram4_6,
       .krea2:
       textEncoderKeys = []
       textEncoderKeysMapping = [:]

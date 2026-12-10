@@ -19,7 +19,7 @@ struct Quantizer: ParsableCommand {
       hidream_o1,
       qwen_image, wan_v2.2_5b, z_image, ernie_image, flux2, flux2_9b, flux2_4b, flux3_5b,
       cosmos2.5_2b, cosmos2.5_2.9b, ltx2, ltx2.3,
-      seedvr2_3b, seedvr2_7b, ideogram_4, krea_2, moss_image
+      seedvr2_3b, seedvr2_7b, ideogram_4, ideogram_4.6, krea_2, moss_image
       """)
   var modelVersion: String
 
@@ -291,7 +291,7 @@ struct Quantizer: ParsableCommand {
                 $0.write(key, tensor: fp16, codec: .ezm7)
               }
             }
-          case .flux2, .flux2_9b, .flux2_4b, .ideogram4:
+          case .flux2, .flux2_9b, .flux2_4b, .ideogram4, .ideogram4_6:
             if key.contains("embedder") || key.contains("pos_embed") || key.contains("-linear-") {
               $0.write(key, tensor: fp16)
             } else {

@@ -87,6 +87,8 @@ public struct ModelZoo: DownloadZoo {
       return "SeedVR2"
     case .ideogram4:
       return "Ideogram 4"
+    case .ideogram4_6:
+      return "Ideogram 4.6"
     case .krea2:
       return "Krea 2"
     }
@@ -925,6 +927,14 @@ public struct ModelZoo: DownloadZoo {
       note:
         "[MOSS Image Base](https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base) is the base text-to-image model of the MOSS Image family from OpenMOSS. It supports natural-language prompts, tag sequences and JSON layouts for controlling text placement and object arrangement. 50 sampling steps with Text Guidance 3 and Shift 5 are recommended. The model is Apache 2.0-licensed.",
       copyright: "© 2026 OpenMOSS", huggingFaceLink: "OpenMOSS-Team/MOSS-Image-Base"
+    ),
+    Specification(
+      name: "Ideogram 4.6 [dev]", file: "ideogram_4.6_dev_f16.ckpt", prefix: "",
+      version: .ideogram4_6, defaultScale: 16, textEncoder: "qwen_3_vl_8b_instruct_q8p.ckpt",
+      autoencoder: "flux_2_vae_f16.ckpt", modifier: .kontext, hiresFixScale: 32,
+      note:
+        "[Ideogram 4.6 [dev]](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev) is a 9.3 billion parameter model for precise image editing and text-to-image generation. Put the image to edit on the canvas and add more reference images in the moodboard, the prompt refers to them as image 1, image 2 and so on. Use 12 sampling steps with Text Guidance 1. It is released under the Ideogram 4.6 Non-Commercial license.",
+      copyright: "© 2026 Ideogram", huggingFaceLink: "ideogram-ai/Ideogram-4.6-dev"
     ),
     Specification(
       name: "LTX-2.3 22B [distilled] 1.1", file: "ltx_2.3_22b_distilled_1.1_q8p.ckpt", prefix: "",
@@ -2902,7 +2912,7 @@ public struct ModelZoo: DownloadZoo {
     case .sd3, .sd3Large, .auraflow, .flux1, .hunyuanVideo, .wan21_1_3b, .wan21_14b, .hiDreamI1,
       .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage, .flux2, .flux2_9b, .flux2_4b,
       .flux3_5b, .mossImage,
-      .ltx2, .ltx2_3, .ernieImage, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2,
+      .ltx2, .ltx2_3, .ernieImage, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2,
       .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
       return .u(conditionScale: 1000)
     }
@@ -2921,7 +2931,8 @@ public struct ModelZoo: DownloadZoo {
       .cosmos2_5_2_9b, .ltx2,
       .ltx2_3,
       .seedvr2_3b,
-      .seedvr2_7b, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
+      .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+      .minimaxH3Image:
       return .timestep
     case .svdI2v:
       return .noise
@@ -2958,7 +2969,7 @@ public struct ModelZoo: DownloadZoo {
       .hiDreamO1, .qwenImage, .wan22_5b, .zImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b,
       .mossImage, .ltx2,
       .ltx2_3,
-      .ernieImage, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2,
+      .ernieImage, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2,
       .longcatVideoAvatar1_5, .minimaxH3, .minimaxH3Image:
       return .rf(.init(sigmaMin: 0, sigmaMax: 1, conditionScale: 1_000))
     }
@@ -2982,7 +2993,8 @@ public struct ModelZoo: DownloadZoo {
     case .hiDreamI1:
       return 128
     case .hiDreamO1, .hunyuanVideo, .qwenImage, .qwenImage2_1, .zImage, .ernieImage, .flux2,
-      .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2:
+      .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6,
+      .krea2:
       return 0
     case .wan21_1_3b, .wan21_14b, .wan22_5b, .flux2_9b, .flux2_4b, .cosmos2_5_2b,
       .cosmos2_5_2_9b,
@@ -3120,7 +3132,7 @@ public struct ModelZoo: DownloadZoo {
           0.3971, 1.0600, 0.3943, 0.5537, 0.5444, 0.4089, 0.7468, 0.7744,
         ], 1, nil, nil, nil
       )
-    case .ideogram4:
+    case .ideogram4, .ideogram4_6:
       // The reference implementation lists these by 2x2 patch position, 32 channels each. They
       // are here by channel, 4 patch positions each, the order FirstStage applies them in.
       return (
@@ -3468,7 +3480,7 @@ public struct ModelZoo: DownloadZoo {
       .wan21_14b, .hiDreamI1, .hiDreamO1, .qwenImage, .qwenImage2_1, .wan22_5b, .zImage,
       .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .minimaxH3Image,
       .cosmos2_5_2b,
-      .cosmos2_5_2_9b, .ideogram4,
+      .cosmos2_5_2_9b, .ideogram4, .ideogram4_6,
       .krea2,
       .ltx2, .ltx2_3,
       .seedvr2_3b, .seedvr2_7b:
@@ -3486,7 +3498,7 @@ public struct ModelZoo: DownloadZoo {
       .ernieImage, .hunyuanVideo, .wan21_1_3b, .wan21_14b, .qwenImage, .qwenImage2_1, .wan22_5b,
       .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .minimaxH3Image, .cosmos2_5_2b,
       .cosmos2_5_2_9b, .seedvr2_3b, .seedvr2_7b,
-      .ideogram4,
+      .ideogram4, .ideogram4_6,
       .krea2:
       return 24_000
     case .longcatVideoAvatar1_5:
@@ -3558,7 +3570,7 @@ public struct ModelZoo: DownloadZoo {
       .flux2, .flux2_9b,
       .flux2_4b, .flux3_5b, .mossImage, .minimaxH3Image, .cosmos2_5_2b, .cosmos2_5_2_9b,
       .seedvr2_3b,
-      .seedvr2_7b, .ideogram4, .krea2:
+      .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
       return 30
     }
   }
@@ -3584,7 +3596,7 @@ public struct ModelZoo: DownloadZoo {
         .qwenImage2_1, .wan22_5b, .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b,
         .mossImage, .minimaxH3Image,
         .cosmos2_5_2b, .cosmos2_5_2_9b,
-        .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .hiDreamO1, .ideogram4, .krea2,
+        .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b, .hiDreamO1, .ideogram4, .ideogram4_6, .krea2,
         .longcatVideoAvatar1_5:
         return nil
       case .minimaxH3:
@@ -3698,7 +3710,7 @@ public struct ModelZoo: DownloadZoo {
         return fileSize < 5 * 1_024 * 1_024 * 1_024
       case .seedvr2_7b:
         return fileSize < 8 * 1_024 * 1_024 * 1_024
-      case .ideogram4:
+      case .ideogram4, .ideogram4_6:
         return fileSize < 9 * 1_024 * 1_024 * 1_024
       case .krea2:
         return fileSize < 9 * 1_024 * 1_024 * 1_024
@@ -3785,7 +3797,11 @@ public struct ModelZoo: DownloadZoo {
       case .seedvr2_7b:
         return fileSize < 8 * 1_024 * 1_024 * 1_024
       case .ideogram4:
+        // The base checkpoint holds the unconditional DiT too, its 8-bit files are over 17 GiB.
         return fileSize < 18 * 1_024 * 1_024 * 1_024
+      case .ideogram4_6:
+        // One DiT: 17.3 GiB in FP16.
+        return fileSize < 13 * 1_024 * 1_024 * 1_024
       case .krea2:
         return fileSize < 13 * 1_024 * 1_024 * 1_024
       case .minimaxH3, .minimaxH3Image:
@@ -3909,7 +3925,7 @@ extension ModelZoo {
         || version == .flux2 || version == .flux2_9b
         || version == .flux2_4b || version == .cosmos2_5_2b || version == .cosmos2_5_2_9b
         || version == .ernieImage
-        || version == .ideogram4 || version == .krea2
+        || version == .ideogram4 || version == .ideogram4_6 || version == .krea2
     else { return false }
     if isConsistencyModel {
       return false
@@ -3925,6 +3941,10 @@ extension ModelZoo {
         ((Double(resolution.height) * Double(resolution.width)) * 16 - 256)
           * (0.9 - 0.5) / (8192 - 256) + 0.5)
     }
+    if version == .ideogram4_6 {
+      // The reference schedule is centered at 1.25 + 0.25 * ln(pixels / 512^2) in logit space.
+      return exp(1.25) * pow(Double(resolution.height) * Double(resolution.width) / 64, 0.25)
+    }
     return exp(
       ((Double(resolution.height) * Double(resolution.width)) * 16 - 256)
         * (1.15 - 0.5) / (4096 - 256) + 0.5)
@@ -3936,7 +3956,8 @@ extension ModelZoo {
       .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .cosmos2_5_2b,
       .cosmos2_5_2_9b,
       .ltx2, .ltx2_3,
-      .seedvr2_3b, .seedvr2_7b, .hiDreamO1, .ideogram4, .krea2, .longcatVideoAvatar1_5, .minimaxH3,
+      .seedvr2_3b, .seedvr2_7b, .hiDreamO1, .ideogram4, .ideogram4_6, .krea2,
+      .longcatVideoAvatar1_5, .minimaxH3,
       .minimaxH3Image:
       return false
     case .sd3, .sd3Large, .sdxlBase, .sdxlRefiner, .v1, .v2, .flux1, .hunyuanVideo, .hiDreamI1,

@@ -123,7 +123,8 @@ public struct LoRATrainer {
           return "hunyuan_video_vae_f16.ckpt"
         case .qwenImage:
           return "qwen_image_vae_f16.ckpt"
-        case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ideogram4:
+        case .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ideogram4,
+          .ideogram4_6:
           return "flux_2_vae_f16.ckpt"
         case .krea2:
           return "qwen_image_vae_f16.ckpt"
@@ -167,7 +168,7 @@ public struct LoRATrainer {
           fatalError()
         case .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage:
           fatalError()
-        case .ideogram4:
+        case .ideogram4, .ideogram4_6:
           return "qwen_3_vl_8b_instruct_q8p.ckpt"
         case .krea2:
           return "qwen_3_vl_4b_q8p.ckpt"
@@ -2010,7 +2011,7 @@ public struct LoRATrainer {
         .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
         .ernieImage, .flux2,
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2:
         fatalError()
       }
@@ -2077,7 +2078,7 @@ public struct LoRATrainer {
             .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
             .ernieImage, .flux2,
             .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-            .ideogram4,
+            .ideogram4, .ideogram4_6,
             .krea2:
             fatalError()
           }
@@ -6420,7 +6421,7 @@ public struct LoRATrainer {
         .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
         .ernieImage, .flux2,
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2:
         fatalError()
       }
@@ -6509,7 +6510,7 @@ public struct LoRATrainer {
               .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3,
               .seedvr2_3b,
               .seedvr2_7b,
-              .ideogram4, .krea2:
+              .ideogram4, .ideogram4_6, .krea2:
               fatalError()
             }
             if name.contains("lora_up") {
@@ -6713,7 +6714,7 @@ public struct LoRATrainer {
         .qwenImage2_1, .qwenImage, .cosmos2_5_2b, .cosmos2_5_2_9b, .wan22_5b, .zImage,
         .ernieImage, .flux2,
         .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3, .seedvr2_3b, .seedvr2_7b,
-        .ideogram4,
+        .ideogram4, .ideogram4_6,
         .krea2:
         fatalError()
       }
@@ -6921,7 +6922,7 @@ public struct LoRATrainer {
         case .sdxlRefiner, .wurstchenStageC, .wurstchenStageB:
           embeddingName = ("string_to_param_clip_g", "string_to_param_clip_g")
           firstStd = 0.01
-        case .seedvr2_3b, .seedvr2_7b, .ideogram4, .krea2:
+        case .seedvr2_3b, .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
           fatalError()
         }
         let embedding0 = graph.variable(
@@ -7207,7 +7208,7 @@ public struct LoRATrainer {
                 .zImage, .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2,
                 .ltx2_3,
                 .seedvr2_3b,
-                .seedvr2_7b, .ideogram4, .krea2:
+                .seedvr2_7b, .ideogram4, .ideogram4_6, .krea2:
                 fatalError()
               }
               if !hasTrainableEmbeddings {
@@ -7352,7 +7353,7 @@ public struct LoRATrainer {
               .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3,
               .seedvr2_3b,
               .seedvr2_7b,
-              .ideogram4, .krea2:
+              .ideogram4, .ideogram4_6, .krea2:
               fatalError()
             }
             condTokensTensorGPU = tokensTensorGPU
@@ -7461,7 +7462,7 @@ public struct LoRATrainer {
               .ernieImage, .flux2, .flux2_9b, .flux2_4b, .flux3_5b, .mossImage, .ltx2, .ltx2_3,
               .seedvr2_3b,
               .seedvr2_7b,
-              .ideogram4, .krea2:
+              .ideogram4, .ideogram4_6, .krea2:
               fatalError()
             }
             condTokensTensorGPU = nil

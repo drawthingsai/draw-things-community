@@ -461,6 +461,8 @@ public struct LoRAZoo: DownloadZoo {
       return " (SeedVR2)"
     case .ideogram4:
       return " (Ideogram 4)"
+    case .ideogram4_6:
+      return " (Ideogram 4.6)"
     case .krea2:
       return " (Krea 2)"
     case .minimaxH3:
