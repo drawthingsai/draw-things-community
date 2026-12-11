@@ -1113,6 +1113,16 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
     }
     logger.info("Proxy Server verified request checksum:\(checksum) success")
 
+    // The token lives 30 seconds, but this runs only once the whole request, contents included,
+    // has arrived. The leeway covers a slow upload as well as clock skew. The nonce set below
+    // rejects replays it remembers; this bounds the ones it does not, such as after a restart.
+    guard !payload.isExpired(at: Date(), leeway: 600) else {
+      logger.error(
+        "Proxy Server image generating request failed, bear-token expired at \(payload.exp)"
+      )
+      return (false, "expired bear-token", nil)
+    }
+
     guard await !controlConfigs.isUsedNonce(payload.nonce) || isSharedSecretValid else {
       logger.error(
         "Proxy Server image generating request failed, \(payload.nonce) is a used nonce"

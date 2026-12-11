@@ -111,6 +111,11 @@ public struct JWTPayload: Codable {
   public let fromBridge: Bool?  // request from sdk / api
   public let userId: String?
   public let userClass: UserClass?
+
+  /// Whether `date` is more than `leeway` seconds past the token's `exp`.
+  public func isExpired(at date: Date, leeway: TimeInterval) -> Bool {
+    return date.timeIntervalSince1970 > TimeInterval(exp) + leeway
+  }
 }
 
 enum JWTError: Error {

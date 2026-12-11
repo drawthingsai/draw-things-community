@@ -144,6 +144,16 @@ swift_library(
     ],
 )
 
+swift_test(
+    name = "ProxyServerTests",
+    srcs = [
+        "ProxyServer/Tests/JWTPayloadTests.swift",
+    ],
+    deps = [
+        ":ProxyServer",
+    ],
+)
+
 swift_library(
     name = "GRPCControlPanelModels",
     srcs = glob(["Models/Sources/controlPanel/*.swift"]),
