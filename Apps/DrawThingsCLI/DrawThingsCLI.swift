@@ -1159,13 +1159,13 @@ enum RecommendedSettingsResolver {
       builder.sampler = .dDIMTrailing
       builder.shift = 3
     } else if modelSpecification.version == .ideogram4_6 {
-      // Distilled to 12 steps without guidance. The resolution dependent shift follows the
-      // reference schedule.
+      // Distilled to 12 steps without guidance. Shift 3.85 best approximates the reference
+      // schedule from 768x768 to 2048x2048.
       builder.steps = 12
       builder.guidanceScale = 1
-      builder.sampler = .eulerATrailing
-      builder.resolutionDependentShift = true
-      builder.shift = 1
+      builder.sampler = .dDIMTrailing
+      builder.resolutionDependentShift = false
+      builder.shift = 3.85
     } else if modelSpecification.version == .seedvr2_3b
       || modelSpecification.version == .seedvr2_7b
     {

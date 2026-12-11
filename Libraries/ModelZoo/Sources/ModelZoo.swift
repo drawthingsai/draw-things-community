@@ -929,14 +929,6 @@ public struct ModelZoo: DownloadZoo {
       copyright: "© 2026 OpenMOSS", huggingFaceLink: "OpenMOSS-Team/MOSS-Image-Base"
     ),
     Specification(
-      name: "Ideogram 4.6 [dev]", file: "ideogram_4.6_dev_f16.ckpt", prefix: "",
-      version: .ideogram4_6, defaultScale: 16, textEncoder: "qwen_3_vl_8b_instruct_q8p.ckpt",
-      autoencoder: "flux_2_vae_f16.ckpt", modifier: .kontext, hiresFixScale: 32,
-      note:
-        "[Ideogram 4.6 [dev]](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev) is a 9.3 billion parameter model for precise image editing and text-to-image generation. Put the image to edit on the canvas and add more reference images in the moodboard, the prompt refers to them as image 1, image 2 and so on. Use 12 sampling steps with Text Guidance 1. It is released under the Ideogram 4.6 Non-Commercial license.",
-      copyright: "© 2026 Ideogram", huggingFaceLink: "ideogram-ai/Ideogram-4.6-dev"
-    ),
-    Specification(
       name: "LTX-2.3 22B [distilled] 1.1", file: "ltx_2.3_22b_distilled_1.1_q8p.ckpt", prefix: "",
       version: .ltx2_3, defaultScale: 12, textEncoder: "gemma_3_12b_it_qat_q8p.ckpt",
       autoencoder: "ltx_2.3_audio_video_vae_f16.ckpt", modifier: .kontext,
