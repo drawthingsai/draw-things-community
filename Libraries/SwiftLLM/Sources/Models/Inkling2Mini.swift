@@ -490,7 +490,7 @@ private struct Inkling2MiniLayer {
     // evaluated in FP32.
     let routing = MoERouting(
       kth: configuration.routedExperts, weightScale: configuration.routedScalingFactor,
-      normalizationEpsilon: 1e-20, sigmoid: true, name: "layers.\(layerIndex).mlp.routing")(
+      normalizationEpsilon: 1e-20, scoring: .sigmoid, name: "layers.\(layerIndex).mlp.routing")(
         router(expertInput), routerBias, expertInput)
     let rowWeights = routing[1].reshaped([T * configuration.routedExperts, 1])
     let expertHidden: Model.IO

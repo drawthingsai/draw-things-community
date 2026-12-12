@@ -279,7 +279,7 @@ public func Inkling2SmallMoE(
     .GPU(0), .C(configuration.expertCount), name: "\(prefix).gate.e_score_correction_bias")
   let prepared = MoERouting(
     kth: configuration.routedExperts, weightScale: configuration.routedScalingFactor,
-    normalizationEpsilon: 1e-20, sigmoid: true, name: "\(prefix).routing")(logits, bias, x)
+    normalizationEpsilon: 1e-20, scoring: .sigmoid, name: "\(prefix).routing")(logits, bias, x)
   let pairs = tokenLength * configuration.routedExperts
   let experts = configuration.expertCount
   let intermediate = configuration.expertIntermediateSize

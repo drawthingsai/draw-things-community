@@ -395,7 +395,7 @@ public func GLM5_3MoE<FloatType: TensorNumeric>(
     .GPU(0), .C(configuration.expertCount), name: "\(prefix).gate.e_score_correction_bias")
   let prepared = MoERouting(
     kth: configuration.routedExperts, weightScale: configuration.routedScalingFactor,
-    normalizationEpsilon: 1e-20, singleInputToken: true, sigmoid: true,
+    normalizationEpsilon: 1e-20, singleInputToken: true, scoring: .sigmoid,
     name: "\(prefix).routing")(logits, bias, x)
   let pairs = tokenLength * configuration.routedExperts
   if let residentSlots, residentSlots < configuration.expertCount {
