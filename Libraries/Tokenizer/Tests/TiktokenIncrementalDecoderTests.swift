@@ -142,6 +142,71 @@ final class TiktokenIncrementalDecoderTests: XCTestCase {
       [248_045, 64, 220, 292, 248_046, 136, 116])
   }
 
+  // Expected ids come from tiktoken with Qwen/Qwen4-35B-A3B's tiktoken.model and split pattern,
+  // which is what its own tokenizer runs, and from its model card.
+  func testQwen4TokenizationMatchesTiktoken() {
+    let tokenizer = TiktokenTokenizer(
+      vocabulary: BinaryResources.vocab_qwen3_5_json,
+      merges: BinaryResources.merges_qwen3_5_txt,
+      specialTokens: [
+        "<|endoftext|>": 248_044, "<|im_start|>": 248_045, "<|im_end|>": 248_046,
+        "<think>": 248_068, "</think>": 248_069,
+      ], unknownToken: "<|endoftext|>", startToken: "<|endoftext|>", endToken: "<|im_end|>",
+      pretokenizer: .qwen4, ignoreMerges: true)
+    let textTokenizer = TiktokenTokenizer(
+      vocabulary: BinaryResources.vocab_qwen3_5_json,
+      merges: BinaryResources.merges_qwen3_5_txt,
+      specialTokens: ["<|endoftext|>": 248_044], unknownToken: "<|endoftext|>",
+      startToken: "<|endoftext|>", endToken: "<|endoftext|>", pretokenizer: .qwen4,
+      ignoreMerges: true, splitSpecialTokens: true)
+
+    XCTAssertEqual(
+      tokenizer.tokenize(text: "    if x  == 1:\n        return  y \n").0,
+      [262, 413, 830, 220, 606, 220, 16, 25, 198, 285, 460, 220, 374, 695])
+    // Decomposed text is not normalized to NFC, so it decodes to the same scalars.
+    let decomposed = "v12345 cafe\u{301} caf\u{e9}\r\nक्षत्रिय"
+    XCTAssertEqual(
+      tokenizer.tokenize(text: decomposed).0,
+      [85, 16, 17, 18, 19, 20, 39_579, 52_033, 50_203, 317, 151_858, 150_422, 153_503])
+    XCTAssertEqual(
+      Array(tokenizer.decode(tokenizer.tokenize(text: decomposed).0).unicodeScalars),
+      Array(decomposed.unicodeScalars))
+    // " möglicherweise", " Kaffee" and " terdapat" are tokens no merge produces: a piece that is
+    // in the vocabulary is one token.
+    XCTAssertEqual(
+      tokenizer.tokenize(text: "Das ist möglicherweise falsch. Kaffee terdapat 加拿大").0,
+      [31_538, 5_810, 206_765, 213_124, 13, 196_502, 172_420, 220, 95_984, 97_048, 95_779])
+    // Only a whole piece: inside a longer one the merges still decide.
+    XCTAssertEqual(
+      tokenizer.tokenize(text: "unmöglicherweise möglicherweises").0,
+      [354, 76, 59_812, 167_513, 21_476, 70, 48_410, 868, 4_750])
+    // A control token followed by a combining mark.
+    XCTAssertEqual(
+      tokenizer.tokenize(text: "<|im_start|>a  b<|im_end|>\u{338}").0,
+      [248_045, 64, 220, 292, 248_046, 136, 116])
+    XCTAssertEqual(
+      tokenizer.tokenize(text: "<think> <|im_end|></think>").0, [248_068, 220, 248_046, 248_069])
+    XCTAssertEqual(
+      textTokenizer.tokenize(text: "<think> <|im_end|></think>").0,
+      [13_314, 741, 29, 79_790, 316, 6_018, 91, 1_419, 26_003, 29])
+
+    // The model card's example. Each segment is tokenized on its own, and only the scaffolding
+    // can spell control tokens: the "<think>" the user typed stays text.
+    let segments: [(isScaffolding: Bool, text: String)] = [
+      (true, "<|im_start|>system\n"), (false, "Reasoning effort is set to high."),
+      (true, "<|im_end|>\n"), (true, "<|im_start|>user\n"),
+      (false, "Write a Python function to merge two sorted linked lists. <think>"),
+      (true, "<|im_end|>\n"), (true, "<|im_start|>assistant\n"), (true, "<think>"),
+    ]
+    XCTAssertEqual(
+      segments.flatMap { ($0.isScaffolding ? tokenizer : textTokenizer).tokenize(text: $0.text).0 },
+      [
+        248_045, 8_678, 198, 24_342, 286, 4_879, 369, 716, 310, 1_496, 13, 248_046, 198, 248_045,
+        846, 198, 7_734, 264, 12_654, 709, 310, 10_562, 1_330, 10_300, 10_278, 11_140, 13, 361,
+        26_003, 29, 248_046, 198, 248_045, 74_455, 198, 248_068,
+      ])
+  }
+
   func testSplitSpecialTokensTokenizesThemAsText() {
     let deepSeek = TiktokenTokenizer(
       vocabulary: BinaryResources.vocab_deepseek4_json,

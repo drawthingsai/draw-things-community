@@ -9,6 +9,8 @@ public struct TiktokenTokenizer {
     case glm5
     case qwen3_5
     case o200kBase
+    // Qwen3.5's split pattern on the text as it is: Qwen4 does not normalize to NFC.
+    case qwen4
   }
 
   private struct Pair: Hashable, Equatable {
@@ -83,7 +85,7 @@ public struct TiktokenTokenizer {
         switch pretokenizer {
         case .llama3:
           specialTokensRegex = regex
-        case .joyAI, .glm5, .qwen3_5, .o200kBase:
+        case .joyAI, .glm5, .qwen3_5, .o200kBase, .qwen4:
           // Hugging Face matches added tokens on raw text, even when a combining mark follows.
           specialTokensRegex = regex?.matchingSemantics(.unicodeScalar)
         }
@@ -432,7 +434,7 @@ public struct TiktokenTokenizer {
         tokenRegexes = Self.joyAITokenRegexes
       case .glm5:
         tokenRegexes = [Self.glm5TokenRegex]
-      case .qwen3_5:
+      case .qwen3_5, .qwen4:
         tokenRegexes = [Self.qwen3_5TokenRegex]
       case .o200kBase:
         tokenRegexes = [Self.o200kBaseTokenRegex]
@@ -503,7 +505,7 @@ public struct TiktokenTokenizer {
         normalizedText += " "
       }
       tokenizableText = normalizedText
-    case .joyAI, .glm5, .qwen3_5, .o200kBase:
+    case .joyAI, .glm5, .qwen3_5, .o200kBase, .qwen4:
       tokenizableText = text
     }
     // Logic for r"""(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+\r?\n*|\s*\r?\n+|\s+(?!\S)|\s+"""
