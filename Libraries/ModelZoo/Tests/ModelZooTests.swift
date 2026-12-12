@@ -30,6 +30,21 @@ final class ModelZooTests: XCTestCase {
     }
   }
 
+  func testLLMQwen4CatalogAndEncoding() throws {
+    let specification = try XCTUnwrap(LLMZoo.specificationForModel("qwen_4_35b_a3b_i4x.ckpt"))
+    XCTAssertEqual(specification.version.rawValue, "qwen_4_35b_a3b")
+    // The n-gram table is part of the model: without it there is nothing to run.
+    XCTAssertEqual(specification.engram, "qwen_4_35b_a3b_i4x.ngram")
+    XCTAssertEqual(specification.requiredFiles, [specification.file, "qwen_4_35b_a3b_i4x.ngram"])
+    XCTAssertEqual(specification.files, specification.requiredFiles)
+    XCTAssertEqual(LLMZoo.subtitleForModel(specification.file), "Qwen, from Alibaba Group")
+    XCTAssertFalse(LLMZoo.isModelDeprecated(specification.file))
+    XCTAssertEqual(
+      try JSONDecoder().decode(
+        LLMZoo.Specification.self,
+        from: JSONEncoder().encode(specification)), specification)
+  }
+
   func testLLMGLM53FlashCatalogAndEncoding() throws {
     let specification = try XCTUnwrap(LLMZoo.specificationForModel("glm_5.3_flash_i4x.ckpt"))
     XCTAssertEqual(specification.version.rawValue, "glm_5.3_flash")

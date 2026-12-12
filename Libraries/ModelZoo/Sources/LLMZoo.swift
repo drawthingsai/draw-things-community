@@ -60,6 +60,13 @@ public struct LLMZoo: DownloadZoo {
         "A small but capable model that understands images. Strong at coding and excels at long-horizon work."
     ),
     Specification(
+      name: "Qwen 4 35B A3B (4-bit S)", file: "qwen_4_35b_a3b_i4x.ckpt",
+      engram: "qwen_4_35b_a3b_i4x.ngram",
+      version: .qwen_4_35b_a3b, huggingFaceLink: "Qwen/Qwen4-35B-A3B",
+      note:
+        "A fast model that understands images, with a long context window. Built for long-horizon work, and concise in its thinking."
+    ),
+    Specification(
       name: "DeepSeek 4.1 Flash 0910 (2-bit S)", file: "deepseek_4.1_flash_0910_i2x.ckpt",
       engram: "deepseek_4.1_flash_0910_i2x.engram",
       version: .deepseek_4_1_flash, deprecated: true,
@@ -242,7 +249,7 @@ public struct LLMZoo: DownloadZoo {
   public static func subtitleForModel(_ name: String) -> String {
     guard let specification = specificationForModel(name) else { return "" }
     switch specification.version {
-    case .qwen_3_5_4b, .qwen_3_5_9b, .qwen_3_5_27b:
+    case .qwen_3_5_4b, .qwen_3_5_9b, .qwen_3_5_27b, .qwen_4_35b_a3b:
       return "Qwen, from Alibaba Group"
     case .deepseek_4_flash, .deepseek_4_1_flash:
       return "DeepSeek AI"
