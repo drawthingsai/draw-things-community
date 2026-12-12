@@ -177,6 +177,16 @@ public struct ImageGeneratorUtils {
     return .none
   }
 
+  public static func isEditModel(_ modelVersion: ModelVersion, modifier: SamplerModifier) -> Bool {
+    switch modifier {
+    case .editing, .kontext, .kontextKv, .qwenimageEditPlus, .qwenimageEdit2511:
+      // Video models such as LTX also use the Kontext modifier.
+      return !isVideoModel(modelVersion)
+    case .none, .inpainting, .depth, .double, .canny, .qwenimageLayered, .fl2va, .ref2va:
+      return false
+    }
+  }
+
   public static func isVideoModel(_ modelVersion: ModelVersion) -> Bool {
     switch modelVersion {
     case .v1, .v2, .kandinsky21, .sdxlBase, .sdxlRefiner, .ssd1b, .wurstchenStageC,

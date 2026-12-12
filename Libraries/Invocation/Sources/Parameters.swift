@@ -140,6 +140,7 @@ public final class Parameters {
     stage2CfgParameter,
     stage2ShiftParameter, stochasticSamplingGammaParameter, guidanceEmbedParameter,
     teaCacheThresholdParameter, solAttentionTauParameter,
+    snapbackPixelDifferenceParameter, snapbackBlurParameter, snapbackFeatherParameter,
     compressionArtifactsQualityParameter: DoubleParameter
   let seedModeParameter: EnumParameter<SeedMode>
   let samplerParameter: EnumParameter<SamplerType>
@@ -147,7 +148,8 @@ public final class Parameters {
   let colorCalibrationParameter: EnumParameter<ColorCalibration>
   let negativePromptForImagePriorParameter, hiresFixParameter,
     zeroNegativePromptParameter, tiledDecodingParameter,
-    preserveOriginalAfterInpaintParameter, tiledDiffusionParameter,
+    preserveOriginalAfterInpaintParameter, snapbackParameter, snapbackShadeMatchParameter,
+    tiledDiffusionParameter,
     t5TextEncoderParameter, separateClipLParameter, separateOpenClipGParameter,
     speedUpWithGuidanceEmbedParameter, resolutionDependentShiftParameter,
     teaCacheParameter, usesSolAttentionParameter, separateT5Parameter, cfgZeroStarParameter,
@@ -392,6 +394,25 @@ public final class Parameters {
       explanationKey: "preserve_original_after_inpaint_detail",
       commandLineFlag: "preserve-original-after-inpaint",
       defaultValue: defaultConfiguration.preserveOriginalAfterInpaint)
+    snapbackParameter = BoolParameter(
+      titleKey: "snapback", explanationKey: "snapback_detail", commandLineFlag: "snapback",
+      defaultValue: defaultConfiguration.snapback)
+    snapbackPixelDifferenceParameter = DoubleParameter(
+      titleKey: "pixel_difference", explanationKey: "snapback_detail",
+      defaultValue: Double(defaultConfiguration.snapbackPixelDifference),
+      range: 0...255, commandLineFlag: "snapback-pixel-difference")
+    snapbackBlurParameter = DoubleParameter(
+      titleKey: "blur", explanationKey: "snapback_detail",
+      defaultValue: Double(defaultConfiguration.snapbackBlur),
+      range: 0...64, commandLineFlag: "snapback-blur")
+    snapbackFeatherParameter = DoubleParameter(
+      titleKey: "feather", explanationKey: "snapback_detail",
+      defaultValue: Double(defaultConfiguration.snapbackFeather),
+      range: 0...512, commandLineFlag: "snapback-feather")
+    snapbackShadeMatchParameter = BoolParameter(
+      titleKey: "shade_match", explanationKey: "snapback_detail",
+      commandLineFlag: "snapback-shade-match",
+      defaultValue: defaultConfiguration.snapbackShadeMatch)
     tiledDiffusionParameter = BoolParameter(
       titleKey: "tiled_diffusion", explanationKey: "tiled_diffusion_detail",
       commandLineFlag: "tiled-diffusion",
@@ -571,6 +592,11 @@ public final class Parameters {
       controlsParameter,
       stochasticSamplingGammaParameter,
       preserveOriginalAfterInpaintParameter,
+      snapbackParameter,
+      snapbackPixelDifferenceParameter,
+      snapbackBlurParameter,
+      snapbackFeatherParameter,
+      snapbackShadeMatchParameter,
       tiledDiffusionParameter,
       diffusionTileWidthParameter,
       diffusionTileHeightParameter,

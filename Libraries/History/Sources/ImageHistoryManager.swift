@@ -715,7 +715,12 @@ public final class ImageHistoryManager {
       shiftForAudio: imageHistory.shiftForAudio,
       usesSolAttention: imageHistory.usesSolAttention,
       solAttentionStart: imageHistory.solAttentionStart,
-      solAttentionTau: imageHistory.solAttentionTau
+      solAttentionTau: imageHistory.solAttentionTau,
+      snapback: imageHistory.snapback,
+      snapbackPixelDifference: imageHistory.snapbackPixelDifference,
+      snapbackBlur: imageHistory.snapbackBlur,
+      snapbackFeather: imageHistory.snapbackFeather,
+      snapbackShadeMatch: imageHistory.snapbackShadeMatch
     )
     isVideo = imageHistory.clipId >= 0
     _profileData = imageHistory.profileData
@@ -1089,7 +1094,12 @@ public final class ImageHistoryManager {
         shiftForAudio: configuration.shiftForAudio,
         usesSolAttention: configuration.usesSolAttention,
         solAttentionStart: configuration.solAttentionStart,
-        solAttentionTau: configuration.solAttentionTau
+        solAttentionTau: configuration.solAttentionTau,
+        snapback: configuration.snapback,
+        snapbackPixelDifference: configuration.snapbackPixelDifference,
+        snapbackBlur: configuration.snapbackBlur,
+        snapbackFeather: configuration.snapbackFeather,
+        snapbackShadeMatch: configuration.snapbackShadeMatch
       )
       // Only needs to append
       clipData?.frames.append(

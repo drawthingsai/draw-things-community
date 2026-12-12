@@ -183,6 +183,38 @@ final class ImageHistoryManagerTests: XCTestCase {
     XCTAssertEqual(nodes.first?.colorCalibration.rawValue, DataModels.ColorCalibration.lab.rawValue)
   }
 
+  func testSnapbackRoundTripsThroughHistory() {
+    let manager = onMain {
+      ImageHistoryManager(
+        project: workspace, filePath: temporaryDirectory.appendingPathComponent("store.ckpt").path)
+    }
+    var configuration = GenerationConfigurationBuilder(from: makeConfiguration())
+    configuration.snapback = true
+    configuration.snapbackPixelDifference = 19.5
+    configuration.snapbackBlur = 0
+    configuration.snapbackFeather = 24
+    configuration.snapbackShadeMatch = false
+    onMain {
+      manager.pushHistory([
+        makeHistory(configuration: configuration.build(), tensorId: 47, isGenerated: true)
+      ])
+    }
+    waitForCondition { [self] in
+      self.onMain { manager.allImageHistories(false).first?.snapback == true }
+    }
+    let restored = onMain { manager.configuration }
+    XCTAssertEqual(restored?.snapback, true)
+    XCTAssertEqual(restored?.snapbackPixelDifference, 19.5)
+    XCTAssertEqual(restored?.snapbackBlur, 0)
+    XCTAssertEqual(restored?.snapbackFeather, 24)
+    XCTAssertEqual(restored?.snapbackShadeMatch, false)
+    let node = onMain { manager.allImageHistories(false).first }
+    XCTAssertEqual(node?.snapbackPixelDifference, 19.5)
+    XCTAssertEqual(node?.snapbackBlur, 0)
+    XCTAssertEqual(node?.snapbackFeather, 24)
+    XCTAssertEqual(node?.snapbackShadeMatch, false)
+  }
+
   func testSolAttentionRoundTripsThroughHistory() {
     let manager = onMain {
       ImageHistoryManager(

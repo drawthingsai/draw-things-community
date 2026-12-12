@@ -172,18 +172,10 @@ enum ColorCalibrator {
         }
         for i in 0..<pixelCount {
           let offset = i * 3
-          let r = srgbToLinear(clamp((rgbPtr[offset] + 1) * 0.5, 0, 1))
-          let g = srgbToLinear(clamp((rgbPtr[offset + 1] + 1) * 0.5, 0, 1))
-          let blue = srgbToLinear(clamp((rgbPtr[offset + 2] + 1) * 0.5, 0, 1))
-          let x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * blue) / 0.95047
-          let y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * blue
-          let z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * blue) / 1.08883
-          let fx = labF(x)
-          let fy = labF(y)
-          let fz = labF(z)
-          labPtr[offset] = 116 * fy - 16
-          labPtr[offset + 1] = 500 * (fx - fy)
-          labPtr[offset + 2] = 200 * (fy - fz)
+          let lab = rgbToLab(r: rgbPtr[offset], g: rgbPtr[offset + 1], b: rgbPtr[offset + 2])
+          labPtr[offset] = lab.x
+          labPtr[offset + 1] = lab.y
+          labPtr[offset + 2] = lab.z
         }
       }
     }
@@ -420,7 +412,20 @@ enum ColorCalibrator {
     return masked == 4 ? 2 : masked
   }
 
-  private static func labToRGB(l: Float, a: Float, b: Float) -> (Float, Float, Float) {
+  static func rgbToLab(r: Float, g: Float, b: Float) -> SIMD3<Float> {
+    let r = srgbToLinear(clamp((r + 1) * 0.5, 0, 1))
+    let g = srgbToLinear(clamp((g + 1) * 0.5, 0, 1))
+    let blue = srgbToLinear(clamp((b + 1) * 0.5, 0, 1))
+    let x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * blue) / 0.95047
+    let y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * blue
+    let z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * blue) / 1.08883
+    let fx = labF(x)
+    let fy = labF(y)
+    let fz = labF(z)
+    return SIMD3(116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
+  }
+
+  static func labToRGB(l: Float, a: Float, b: Float) -> (Float, Float, Float) {
     let fy = (l + 16) / 116
     let fx = fy + a / 500
     let fz = fy - b / 200

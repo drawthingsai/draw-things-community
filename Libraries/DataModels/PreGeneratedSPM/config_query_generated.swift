@@ -953,4 +953,60 @@ extension GenerationConfiguration {
   public static let solAttentionTau: FieldExpr<Float32, GenerationConfiguration> = FieldExpr(
     name: "f186", primaryKey: false, hasIndex: false, tableReader: _tr__f186,
     objectReader: _or__f186)
+
+  private static func _tr__f188(_ table: ByteBuffer) -> Bool? {
+    let tr0 = zzz_DflatGen_GenerationConfiguration.getRootAsGenerationConfiguration(bb: table)
+    return tr0.snapback
+  }
+  private static func _or__f188(_ or0: GenerationConfiguration) -> Bool? {
+    return or0.snapback
+  }
+  public static let snapback: FieldExpr<Bool, GenerationConfiguration> = FieldExpr(
+    name: "f188", primaryKey: false, hasIndex: false, tableReader: _tr__f188,
+    objectReader: _or__f188)
+
+  private static func _tr__f190(_ table: ByteBuffer) -> Float32? {
+    let tr0 = zzz_DflatGen_GenerationConfiguration.getRootAsGenerationConfiguration(bb: table)
+    return tr0.snapbackPixelDifference
+  }
+  private static func _or__f190(_ or0: GenerationConfiguration) -> Float32? {
+    return or0.snapbackPixelDifference
+  }
+  public static let snapbackPixelDifference: FieldExpr<Float32, GenerationConfiguration> =
+    FieldExpr(
+      name: "f190", primaryKey: false, hasIndex: false, tableReader: _tr__f190,
+      objectReader: _or__f190)
+
+  private static func _tr__f192(_ table: ByteBuffer) -> Float32? {
+    let tr0 = zzz_DflatGen_GenerationConfiguration.getRootAsGenerationConfiguration(bb: table)
+    return tr0.snapbackBlur
+  }
+  private static func _or__f192(_ or0: GenerationConfiguration) -> Float32? {
+    return or0.snapbackBlur
+  }
+  public static let snapbackBlur: FieldExpr<Float32, GenerationConfiguration> = FieldExpr(
+    name: "f192", primaryKey: false, hasIndex: false, tableReader: _tr__f192,
+    objectReader: _or__f192)
+
+  private static func _tr__f194(_ table: ByteBuffer) -> Float32? {
+    let tr0 = zzz_DflatGen_GenerationConfiguration.getRootAsGenerationConfiguration(bb: table)
+    return tr0.snapbackFeather
+  }
+  private static func _or__f194(_ or0: GenerationConfiguration) -> Float32? {
+    return or0.snapbackFeather
+  }
+  public static let snapbackFeather: FieldExpr<Float32, GenerationConfiguration> = FieldExpr(
+    name: "f194", primaryKey: false, hasIndex: false, tableReader: _tr__f194,
+    objectReader: _or__f194)
+
+  private static func _tr__f196(_ table: ByteBuffer) -> Bool? {
+    let tr0 = zzz_DflatGen_GenerationConfiguration.getRootAsGenerationConfiguration(bb: table)
+    return tr0.snapbackShadeMatch
+  }
+  private static func _or__f196(_ or0: GenerationConfiguration) -> Bool? {
+    return or0.snapbackShadeMatch
+  }
+  public static let snapbackShadeMatch: FieldExpr<Bool, GenerationConfiguration> = FieldExpr(
+    name: "f196", primaryKey: false, hasIndex: false, tableReader: _tr__f196,
+    objectReader: _or__f196)
 }

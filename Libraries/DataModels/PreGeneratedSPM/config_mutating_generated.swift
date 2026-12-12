@@ -264,6 +264,14 @@ extension GenerationConfiguration: FlatBuffersEncodable {
       solAttentionStart: self.solAttentionStart, &flatBufferBuilder)
     zzz_DflatGen_GenerationConfiguration.add(
       solAttentionTau: self.solAttentionTau, &flatBufferBuilder)
+    zzz_DflatGen_GenerationConfiguration.add(snapback: self.snapback, &flatBufferBuilder)
+    zzz_DflatGen_GenerationConfiguration.add(
+      snapbackPixelDifference: self.snapbackPixelDifference, &flatBufferBuilder)
+    zzz_DflatGen_GenerationConfiguration.add(snapbackBlur: self.snapbackBlur, &flatBufferBuilder)
+    zzz_DflatGen_GenerationConfiguration.add(
+      snapbackFeather: self.snapbackFeather, &flatBufferBuilder)
+    zzz_DflatGen_GenerationConfiguration.add(
+      snapbackShadeMatch: self.snapbackShadeMatch, &flatBufferBuilder)
     return zzz_DflatGen_GenerationConfiguration.endGenerationConfiguration(
       &flatBufferBuilder, start: start)
   }
@@ -381,6 +389,11 @@ public final class GenerationConfigurationChangeRequest: Dflat.ChangeRequest {
   public var usesSolAttention: Bool
   public var solAttentionStart: Int32
   public var solAttentionTau: Float32
+  public var snapback: Bool
+  public var snapbackPixelDifference: Float32
+  public var snapbackBlur: Float32
+  public var snapbackFeather: Float32
+  public var snapbackShadeMatch: Bool
   private init(type _type: ChangeRequestType) {
     _o = nil
     self._type = _type
@@ -475,6 +488,11 @@ public final class GenerationConfigurationChangeRequest: Dflat.ChangeRequest {
     usesSolAttention = false
     solAttentionStart = 2
     solAttentionTau = 0.5
+    snapback = false
+    snapbackPixelDifference = 15.0
+    snapbackBlur = 8.0
+    snapbackFeather = 60.0
+    snapbackShadeMatch = true
   }
   private init(type _type: ChangeRequestType, _ _o: GenerationConfiguration) {
     self._o = _o
@@ -570,6 +588,11 @@ public final class GenerationConfigurationChangeRequest: Dflat.ChangeRequest {
     usesSolAttention = _o.usesSolAttention
     solAttentionStart = _o.solAttentionStart
     solAttentionTau = _o.solAttentionTau
+    snapback = _o.snapback
+    snapbackPixelDifference = _o.snapbackPixelDifference
+    snapbackBlur = _o.snapbackBlur
+    snapbackFeather = _o.snapbackFeather
+    snapbackShadeMatch = _o.snapbackShadeMatch
   }
   public static func changeRequest(_ o: GenerationConfiguration)
     -> GenerationConfigurationChangeRequest?
@@ -653,7 +676,9 @@ public final class GenerationConfigurationChangeRequest: Dflat.ChangeRequest {
       compressionArtifactsQuality: compressionArtifactsQuality, colorCalibration: colorCalibration,
       expandPromptToJson: expandPromptToJson, shiftForAudio: shiftForAudio,
       usesSolAttention: usesSolAttention, solAttentionStart: solAttentionStart,
-      solAttentionTau: solAttentionTau)
+      solAttentionTau: solAttentionTau, snapback: snapback,
+      snapbackPixelDifference: snapbackPixelDifference, snapbackBlur: snapbackBlur,
+      snapbackFeather: snapbackFeather, snapbackShadeMatch: snapbackShadeMatch)
     atom._rowid = _rowid
     return atom
   }

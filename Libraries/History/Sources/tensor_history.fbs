@@ -224,6 +224,11 @@ table TensorHistoryNode {
   uses_sol_attention: bool = false;
   sol_attention_start: int = 2;
   sol_attention_tau: float = 0.5;
+  snapback: bool = false;
+  snapback_pixel_difference: float = 15.0;
+  snapback_blur: float = 8.0;
+  snapback_feather: float = 60.0;
+  snapback_shade_match: bool = true;
 }
 
 root_type TensorHistoryNode;

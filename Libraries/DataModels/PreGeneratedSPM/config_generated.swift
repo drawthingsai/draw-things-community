@@ -495,6 +495,11 @@ public struct zzz_DflatGen_GenerationConfiguration: FlatBufferObject, Verifiable
     case usesSolAttention = 182
     case solAttentionStart = 184
     case solAttentionTau = 186
+    case snapback = 188
+    case snapbackPixelDifference = 190
+    case snapbackBlur = 192
+    case snapbackFeather = 194
+    case snapbackShadeMatch = 196
     var v: Int32 { Int32(self.rawValue) }
     var p: VOffset { self.rawValue }
   }
@@ -907,8 +912,28 @@ public struct zzz_DflatGen_GenerationConfiguration: FlatBufferObject, Verifiable
     let o = _accessor.offset(VTOFFSET.solAttentionTau.v)
     return o == 0 ? 0.5 : _accessor.readBuffer(of: Float32.self, at: o)
   }
+  public var snapback: Bool {
+    let o = _accessor.offset(VTOFFSET.snapback.v)
+    return o == 0 ? false : 0 != _accessor.readBuffer(of: Byte.self, at: o)
+  }
+  public var snapbackPixelDifference: Float32 {
+    let o = _accessor.offset(VTOFFSET.snapbackPixelDifference.v)
+    return o == 0 ? 15.0 : _accessor.readBuffer(of: Float32.self, at: o)
+  }
+  public var snapbackBlur: Float32 {
+    let o = _accessor.offset(VTOFFSET.snapbackBlur.v)
+    return o == 0 ? 8.0 : _accessor.readBuffer(of: Float32.self, at: o)
+  }
+  public var snapbackFeather: Float32 {
+    let o = _accessor.offset(VTOFFSET.snapbackFeather.v)
+    return o == 0 ? 60.0 : _accessor.readBuffer(of: Float32.self, at: o)
+  }
+  public var snapbackShadeMatch: Bool {
+    let o = _accessor.offset(VTOFFSET.snapbackShadeMatch.v)
+    return o == 0 ? true : 0 != _accessor.readBuffer(of: Byte.self, at: o)
+  }
   public static func startGenerationConfiguration(_ fbb: inout FlatBufferBuilder) -> UOffset {
-    fbb.startTable(with: 92)
+    fbb.startTable(with: 97)
   }
   public static func add(id: Int64, _ fbb: inout FlatBufferBuilder) {
     fbb.add(element: id, def: 0, at: VTOFFSET.id.p)
@@ -1216,6 +1241,25 @@ public struct zzz_DflatGen_GenerationConfiguration: FlatBufferObject, Verifiable
   public static func add(solAttentionTau: Float32, _ fbb: inout FlatBufferBuilder) {
     fbb.add(element: solAttentionTau, def: 0.5, at: VTOFFSET.solAttentionTau.p)
   }
+  public static func add(snapback: Bool, _ fbb: inout FlatBufferBuilder) {
+    fbb.add(
+      element: snapback, def: false,
+      at: VTOFFSET.snapback.p)
+  }
+  public static func add(snapbackPixelDifference: Float32, _ fbb: inout FlatBufferBuilder) {
+    fbb.add(element: snapbackPixelDifference, def: 15.0, at: VTOFFSET.snapbackPixelDifference.p)
+  }
+  public static func add(snapbackBlur: Float32, _ fbb: inout FlatBufferBuilder) {
+    fbb.add(element: snapbackBlur, def: 8.0, at: VTOFFSET.snapbackBlur.p)
+  }
+  public static func add(snapbackFeather: Float32, _ fbb: inout FlatBufferBuilder) {
+    fbb.add(element: snapbackFeather, def: 60.0, at: VTOFFSET.snapbackFeather.p)
+  }
+  public static func add(snapbackShadeMatch: Bool, _ fbb: inout FlatBufferBuilder) {
+    fbb.add(
+      element: snapbackShadeMatch, def: true,
+      at: VTOFFSET.snapbackShadeMatch.p)
+  }
   public static func endGenerationConfiguration(_ fbb: inout FlatBufferBuilder, start: UOffset)
     -> Offset
   {
@@ -1313,7 +1357,12 @@ public struct zzz_DflatGen_GenerationConfiguration: FlatBufferObject, Verifiable
     shiftForAudio: Float32 = 3.0,
     usesSolAttention: Bool = false,
     solAttentionStart: Int32 = 2,
-    solAttentionTau: Float32 = 0.5
+    solAttentionTau: Float32 = 0.5,
+    snapback: Bool = false,
+    snapbackPixelDifference: Float32 = 15.0,
+    snapbackBlur: Float32 = 8.0,
+    snapbackFeather: Float32 = 60.0,
+    snapbackShadeMatch: Bool = true
   ) -> Offset {
     let __start = zzz_DflatGen_GenerationConfiguration.startGenerationConfiguration(&fbb)
     zzz_DflatGen_GenerationConfiguration.add(id: id, &fbb)
@@ -1413,6 +1462,11 @@ public struct zzz_DflatGen_GenerationConfiguration: FlatBufferObject, Verifiable
     zzz_DflatGen_GenerationConfiguration.add(usesSolAttention: usesSolAttention, &fbb)
     zzz_DflatGen_GenerationConfiguration.add(solAttentionStart: solAttentionStart, &fbb)
     zzz_DflatGen_GenerationConfiguration.add(solAttentionTau: solAttentionTau, &fbb)
+    zzz_DflatGen_GenerationConfiguration.add(snapback: snapback, &fbb)
+    zzz_DflatGen_GenerationConfiguration.add(snapbackPixelDifference: snapbackPixelDifference, &fbb)
+    zzz_DflatGen_GenerationConfiguration.add(snapbackBlur: snapbackBlur, &fbb)
+    zzz_DflatGen_GenerationConfiguration.add(snapbackFeather: snapbackFeather, &fbb)
+    zzz_DflatGen_GenerationConfiguration.add(snapbackShadeMatch: snapbackShadeMatch, &fbb)
     return zzz_DflatGen_GenerationConfiguration.endGenerationConfiguration(&fbb, start: __start)
   }
 
@@ -1653,6 +1707,20 @@ public struct zzz_DflatGen_GenerationConfiguration: FlatBufferObject, Verifiable
     try _v.visit(
       field: VTOFFSET.solAttentionTau.p, fieldName: "solAttentionTau", required: false,
       type: Float32.self)
+    try _v.visit(
+      field: VTOFFSET.snapback.p, fieldName: "snapback", required: false, type: Bool.self)
+    try _v.visit(
+      field: VTOFFSET.snapbackPixelDifference.p, fieldName: "snapbackPixelDifference",
+      required: false, type: Float32.self)
+    try _v.visit(
+      field: VTOFFSET.snapbackBlur.p, fieldName: "snapbackBlur", required: false, type: Float32.self
+    )
+    try _v.visit(
+      field: VTOFFSET.snapbackFeather.p, fieldName: "snapbackFeather", required: false,
+      type: Float32.self)
+    try _v.visit(
+      field: VTOFFSET.snapbackShadeMatch.p, fieldName: "snapbackShadeMatch", required: false,
+      type: Bool.self)
     _v.finish()
   }
 }

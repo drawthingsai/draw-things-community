@@ -1166,6 +1166,8 @@ enum RecommendedSettingsResolver {
       builder.sampler = .dDIMTrailing
       builder.resolutionDependentShift = false
       builder.shift = 3.85
+      builder.snapback = ImageGeneratorUtils.isEditModel(
+        modelSpecification.version, modifier: modelSpecification.modifier ?? .none)
     } else if modelSpecification.version == .seedvr2_3b
       || modelSpecification.version == .seedvr2_7b
     {

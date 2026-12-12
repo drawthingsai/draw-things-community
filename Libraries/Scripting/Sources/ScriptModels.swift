@@ -163,6 +163,11 @@ public final class JSGenerationConfiguration: Codable {
   public var stage2Shift: Float32
   public var stochasticSamplingGamma: Float32
   public var preserveOriginalAfterInpaint: Bool
+  public var snapback: Bool?
+  public var snapbackPixelDifference: Float?
+  public var snapbackBlur: Float?
+  public var snapbackFeather: Float?
+  public var snapbackShadeMatch: Bool?
   public var t5TextEncoder: Bool
   public var separateClipL: Bool
   public var clipLText: String?
@@ -253,6 +258,11 @@ public final class JSGenerationConfiguration: Codable {
     stage2Steps = configuration.stage2Steps
     stochasticSamplingGamma = configuration.stochasticSamplingGamma
     preserveOriginalAfterInpaint = configuration.preserveOriginalAfterInpaint
+    snapback = configuration.snapback
+    snapbackPixelDifference = configuration.snapbackPixelDifference
+    snapbackBlur = configuration.snapbackBlur
+    snapbackFeather = configuration.snapbackFeather
+    snapbackShadeMatch = configuration.snapbackShadeMatch
     t5TextEncoder = configuration.t5TextEncoder
     separateClipL = configuration.separateClipL
     clipLText = configuration.clipLText
@@ -383,7 +393,12 @@ public final class JSGenerationConfiguration: Codable {
       shiftForAudio: shiftForAudio,
       usesSolAttention: usesSolAttention,
       solAttentionStart: solAttentionStart,
-      solAttentionTau: solAttentionTau
+      solAttentionTau: solAttentionTau,
+      snapback: snapback,
+      snapbackPixelDifference: snapbackPixelDifference,
+      snapbackBlur: snapbackBlur,
+      snapbackFeather: snapbackFeather,
+      snapbackShadeMatch: snapbackShadeMatch
     )
   }
 }

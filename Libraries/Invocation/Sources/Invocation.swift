@@ -196,7 +196,12 @@ public struct Invocation {
       shiftForAudio: parameters.shiftForAudioParameter.float32Value(),
       usesSolAttention: parameters.usesSolAttentionParameter.value,
       solAttentionStart: parameters.solAttentionStartParameter.int32Value(),
-      solAttentionTau: parameters.solAttentionTauParameter.float32Value()
+      solAttentionTau: parameters.solAttentionTauParameter.float32Value(),
+      snapback: parameters.snapbackParameter.value,
+      snapbackPixelDifference: parameters.snapbackPixelDifferenceParameter.float32Value(),
+      snapbackBlur: parameters.snapbackBlurParameter.float32Value(),
+      snapbackFeather: parameters.snapbackFeatherParameter.float32Value(),
+      snapbackShadeMatch: parameters.snapbackShadeMatchParameter.value
     )
     self.prompt = try unwrapOrThrow(
       parameters.promptParameter.value, errorMessage: "Missing prompt")
@@ -278,6 +283,11 @@ extension Invocation: CustomDebugStringConvertible {
       ("compressionArtifacts", configuration.compressionArtifacts),
       ("compressionArtifactsQuality", configuration.compressionArtifactsQuality),
       ("colorCalibration", configuration.colorCalibration),
+      ("snapback", configuration.snapback),
+      ("snapbackPixelDifference", configuration.snapbackPixelDifference),
+      ("snapbackBlur", configuration.snapbackBlur),
+      ("snapbackFeather", configuration.snapbackFeather),
+      ("snapbackShadeMatch", configuration.snapbackShadeMatch),
       ("expandPromptToJson", configuration.expandPromptToJson),
     ]
     return pairs.map { (name, value) in

@@ -297,6 +297,11 @@ public final class GenerationConfiguration: Dflat.Atom, SQLiteDflat.SQLiteAtom,
     guard lhs.usesSolAttention == rhs.usesSolAttention else { return false }
     guard lhs.solAttentionStart == rhs.solAttentionStart else { return false }
     guard lhs.solAttentionTau == rhs.solAttentionTau else { return false }
+    guard lhs.snapback == rhs.snapback else { return false }
+    guard lhs.snapbackPixelDifference == rhs.snapbackPixelDifference else { return false }
+    guard lhs.snapbackBlur == rhs.snapbackBlur else { return false }
+    guard lhs.snapbackFeather == rhs.snapbackFeather else { return false }
+    guard lhs.snapbackShadeMatch == rhs.snapbackShadeMatch else { return false }
     return true
   }
   public var _rowid: Int64 = -1
@@ -391,6 +396,11 @@ public final class GenerationConfiguration: Dflat.Atom, SQLiteDflat.SQLiteAtom,
   public let usesSolAttention: Bool
   public let solAttentionStart: Int32
   public let solAttentionTau: Float32
+  public let snapback: Bool
+  public let snapbackPixelDifference: Float32
+  public let snapbackBlur: Float32
+  public let snapbackFeather: Float32
+  public let snapbackShadeMatch: Bool
   public init(
     id: Int64, startWidth: UInt16? = 0, startHeight: UInt16? = 0, seed: UInt32? = 0,
     steps: UInt32? = 0, guidanceScale: Float32? = 0.0, strength: Float32? = 0.0,
@@ -425,7 +435,9 @@ public final class GenerationConfiguration: Dflat.Atom, SQLiteDflat.SQLiteAtom,
     cfgZeroInitSteps: Int32? = 0, compressionArtifacts: CompressionMethod? = .disabled,
     compressionArtifactsQuality: Float32? = 43.1, colorCalibration: ColorCalibration? = .disabled,
     expandPromptToJson: Bool? = false, shiftForAudio: Float32? = 3.0,
-    usesSolAttention: Bool? = false, solAttentionStart: Int32? = 2, solAttentionTau: Float32? = 0.5
+    usesSolAttention: Bool? = false, solAttentionStart: Int32? = 2, solAttentionTau: Float32? = 0.5,
+    snapback: Bool? = false, snapbackPixelDifference: Float32? = 15.0, snapbackBlur: Float32? = 8.0,
+    snapbackFeather: Float32? = 60.0, snapbackShadeMatch: Bool? = true
   ) {
     self.id = id
     self.startWidth = startWidth ?? 0
@@ -517,6 +529,11 @@ public final class GenerationConfiguration: Dflat.Atom, SQLiteDflat.SQLiteAtom,
     self.usesSolAttention = usesSolAttention ?? false
     self.solAttentionStart = solAttentionStart ?? 2
     self.solAttentionTau = solAttentionTau ?? 0.5
+    self.snapback = snapback ?? false
+    self.snapbackPixelDifference = snapbackPixelDifference ?? 15.0
+    self.snapbackBlur = snapbackBlur ?? 8.0
+    self.snapbackFeather = snapbackFeather ?? 60.0
+    self.snapbackShadeMatch = snapbackShadeMatch ?? true
   }
   public init(_ obj: zzz_DflatGen_GenerationConfiguration) {
     self.id = obj.id
@@ -620,6 +637,11 @@ public final class GenerationConfiguration: Dflat.Atom, SQLiteDflat.SQLiteAtom,
     self.usesSolAttention = obj.usesSolAttention
     self.solAttentionStart = obj.solAttentionStart
     self.solAttentionTau = obj.solAttentionTau
+    self.snapback = obj.snapback
+    self.snapbackPixelDifference = obj.snapbackPixelDifference
+    self.snapbackBlur = obj.snapbackBlur
+    self.snapbackFeather = obj.snapbackFeather
+    self.snapbackShadeMatch = obj.snapbackShadeMatch
   }
   public static func from(data: Data) -> Self {
     return data.withUnsafeBytes { buffer in
@@ -783,6 +805,11 @@ public struct GenerationConfigurationBuilder {
   public var usesSolAttention: Bool
   public var solAttentionStart: Int32
   public var solAttentionTau: Float32
+  public var snapback: Bool
+  public var snapbackPixelDifference: Float32
+  public var snapbackBlur: Float32
+  public var snapbackFeather: Float32
+  public var snapbackShadeMatch: Bool
   public init(from object: GenerationConfiguration) {
     id = object.id
     startWidth = object.startWidth
@@ -874,6 +901,11 @@ public struct GenerationConfigurationBuilder {
     usesSolAttention = object.usesSolAttention
     solAttentionStart = object.solAttentionStart
     solAttentionTau = object.solAttentionTau
+    snapback = object.snapback
+    snapbackPixelDifference = object.snapbackPixelDifference
+    snapbackBlur = object.snapbackBlur
+    snapbackFeather = object.snapbackFeather
+    snapbackShadeMatch = object.snapbackShadeMatch
   }
   public func build() -> GenerationConfiguration {
     GenerationConfiguration(
@@ -913,7 +945,9 @@ public struct GenerationConfigurationBuilder {
       compressionArtifactsQuality: compressionArtifactsQuality, colorCalibration: colorCalibration,
       expandPromptToJson: expandPromptToJson, shiftForAudio: shiftForAudio,
       usesSolAttention: usesSolAttention, solAttentionStart: solAttentionStart,
-      solAttentionTau: solAttentionTau)
+      solAttentionTau: solAttentionTau, snapback: snapback,
+      snapbackPixelDifference: snapbackPixelDifference, snapbackBlur: snapbackBlur,
+      snapbackFeather: snapbackFeather, snapbackShadeMatch: snapbackShadeMatch)
   }
 }
 

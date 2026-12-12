@@ -96,3 +96,13 @@ swift_test(
         "@s4nnc//nnc",
     ],
 )
+
+swift_test(
+    name = "SnapbackTests",
+    srcs = ["Tests/SnapbackTests.swift"],
+    deps = [
+        ":LocalImageGenerator",
+        "//Libraries/SwiftDiffusion",
+        "@s4nnc//nnc",
+    ],
+)

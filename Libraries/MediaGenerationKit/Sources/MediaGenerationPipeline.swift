@@ -174,6 +174,11 @@ public struct MediaGenerationPipeline: Sendable {
     public var stage2Shift: Float
     public var stochasticSamplingGamma: Float
     public var preserveOriginalAfterInpaint: Bool
+    public var snapback: Bool
+    public var snapbackPixelDifference: Float
+    public var snapbackBlur: Float
+    public var snapbackFeather: Float
+    public var snapbackShadeMatch: Bool
     public var t5TextEncoder: Bool
     public var separateClipL: Bool
     public var clipLText: String?
@@ -260,6 +265,12 @@ public struct MediaGenerationPipeline: Sendable {
       self.stage2Shift = Float(options.stage2Shift)
       self.stochasticSamplingGamma = Float(options.stochasticSamplingGamma)
       self.preserveOriginalAfterInpaint = options.preserveOriginalAfterInpaint
+      self.snapback = options.snapback ?? configuration.snapback
+      self.snapbackPixelDifference =
+        options.snapbackPixelDifference ?? configuration.snapbackPixelDifference
+      self.snapbackBlur = options.snapbackBlur ?? configuration.snapbackBlur
+      self.snapbackFeather = options.snapbackFeather ?? configuration.snapbackFeather
+      self.snapbackShadeMatch = options.snapbackShadeMatch ?? configuration.snapbackShadeMatch
       self.t5TextEncoder = options.t5TextEncoder
       self.separateClipL = options.separateClipL
       self.clipLText = options.clipLText
@@ -380,6 +391,11 @@ public struct MediaGenerationPipeline: Sendable {
       options.stage2Shift = stage2Shift
       options.stochasticSamplingGamma = stochasticSamplingGamma
       options.preserveOriginalAfterInpaint = preserveOriginalAfterInpaint
+      options.snapback = snapback
+      options.snapbackPixelDifference = snapbackPixelDifference
+      options.snapbackBlur = snapbackBlur
+      options.snapbackFeather = snapbackFeather
+      options.snapbackShadeMatch = snapbackShadeMatch
       options.t5TextEncoder = t5TextEncoder
       options.separateClipL = separateClipL
       options.clipLText = clipLText

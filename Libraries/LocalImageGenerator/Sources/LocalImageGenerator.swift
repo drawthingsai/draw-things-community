@@ -2107,6 +2107,47 @@ extension LocalImageGenerator {
     }
   }
 
+  private func postprocessImage(
+    _ decoded: DynamicGraph.Tensor<FloatType>, configuration: GenerationConfiguration,
+    snapbackReference: DynamicGraph.Tensor<FloatType>?,
+    colorCalibrationReference: Tensor<FloatType>?,
+    colorCalibrationMask: Tensor<UInt8>?, isTransparentDecoder: Bool,
+    signposts: Set<ImageGeneratorSignpost>,
+    feedback: (ImageGeneratorSignpost, Set<ImageGeneratorSignpost>, Tensor<FloatType>?) -> Bool
+  ) -> (Tensor<FloatType>, Int)? {
+    var image = decoded
+    if let snapbackReference {
+      // The canvas tensor is already at generation resolution. With no further GPU passes,
+      // composite last so calibration cannot change the restored pixels.
+      let reference = snapbackReference.rawValue.toCPU()
+      let needsGPU = signposts.contains(.faceRestored) || signposts.contains(.imageUpscaled)
+      var edit = decoded.rawValue.toCPU()
+      if !needsGPU {
+        edit = applyColorCalibrationIfEnabled(
+          to: edit, reference: colorCalibrationReference,
+          mask: colorCalibrationMask, configuration: configuration,
+          isTransparentDecoder: isTransparentDecoder)
+      }
+      let restored = Snapback.apply(
+        to: edit, reference: reference, pixelDifference: configuration.snapbackPixelDifference,
+        blur: configuration.snapbackBlur, feather: configuration.snapbackFeather,
+        shadeMatch: configuration.snapbackShadeMatch)
+      guard needsGPU else { return (restored, 1) }
+      image = decoded.graph.variable(restored).toGPU(0)
+    }
+    image = faceRestoreImage(image, configuration: configuration)
+    if signposts.contains(.faceRestored) {
+      guard feedback(.faceRestored, signposts, nil) else { return nil }
+    }
+    let result = upscaleImageAndToCPU(
+      image, configuration: configuration, colorCalibrationReference: colorCalibrationReference,
+      colorCalibrationMask: colorCalibrationMask, isTransparentDecoder: isTransparentDecoder)
+    if signposts.contains(.imageUpscaled) {
+      let _ = feedback(.imageUpscaled, signposts, nil)
+    }
+    return result
+  }
+
   private func upscaleImageAndToCPU(
     _ image: DynamicGraph.Tensor<FloatType>, configuration: GenerationConfiguration,
     colorCalibrationReference: Tensor<FloatType>? = nil,
@@ -4031,6 +4072,7 @@ extension LocalImageGenerator {
     text: String, negativeText: String, configuration: GenerationConfiguration,
     denoiserParameterization: Denoiser.Parameterization, sampling: Sampling,
     audio: AudioConditioningContext? = nil,
+    snapback: Bool = false,
     colorCalibrationReference: Tensor<FloatType>? = nil,
     colorCalibrationMask: Tensor<UInt8>? = nil,
     cancellation: (@escaping () -> Void) -> Void,
@@ -5033,7 +5075,7 @@ extension LocalImageGenerator {
       } else {
         latentsUpscaler = nil
       }
-      var firstStageResult: (DynamicGraph.Tensor<FloatType>, DynamicGraph.Tensor<Float>?)
+      let firstStageResult: (DynamicGraph.Tensor<FloatType>, DynamicGraph.Tensor<Float>?)
       if modelVersion == .wurstchenStageC {
         firstStageResult = (x, nil)
       } else if latentsUpscaler != nil {
@@ -5055,18 +5097,15 @@ extension LocalImageGenerator {
       guard feedback(.imageDecoded, signposts, nil) else { return (nil, nil, 1) }
       // We go through second image sampling with Wurstchen.
       guard hiresFixEnabled || modelVersion == .wurstchenStageC else {
-        firstStageResult.0 = faceRestoreImage(firstStageResult.0, configuration: configuration)
-        if signposts.contains(.faceRestored) {
-          guard feedback(.faceRestored, signposts, nil) else { return (nil, nil, 1) }
-        }
-        let (result, scaleFactor) = upscaleImageAndToCPU(
-          firstStageResult.0, configuration: configuration,
-          colorCalibrationReference: colorCalibrationReference,
-          colorCalibrationMask: colorCalibrationMask,
-          isTransparentDecoder: alternativeDecoderVersion == .transparent)
-        if signposts.contains(.imageUpscaled) {
-          let _ = feedback(.imageUpscaled, signposts, nil)
-        }
+        guard
+          let (result, scaleFactor) = postprocessImage(
+            firstStageResult.0, configuration: configuration,
+            snapbackReference: snapback ? image : nil,
+            colorCalibrationReference: colorCalibrationReference,
+            colorCalibrationMask: colorCalibrationMask,
+            isTransparentDecoder: alternativeDecoderVersion == .transparent, signposts: signposts,
+            feedback: feedback)
+        else { return (nil, nil, 1) }
         var batchSize = batchSize.0
         if ImageGeneratorUtils.isVideoModel(modelVersion) {
           batchSize = Int(configuration.numFrames)
@@ -5452,7 +5491,7 @@ extension LocalImageGenerator {
           DynamicGraph.flags.remove(.disableMFAAppleNeuralEngineAndGpu)
         }
       }
-      var secondPassResult = modelPreloader.consumeFirstStageDecode(
+      let secondPassResult = modelPreloader.consumeFirstStageDecode(
         firstStage.decode(
           x, batchSize: (batchSize.0 - batchSize.1, 0),
           decoder: modelPreloader.retrieveFirstStageDecoder(
@@ -5461,18 +5500,15 @@ extension LocalImageGenerator {
       )
       guard !isNaN(secondPassResult.0.rawValue.toCPU()) else { return (nil, nil, 1) }
       guard feedback(.secondPassImageDecoded, signposts, nil) else { return (nil, nil, 1) }
-      secondPassResult.0 = faceRestoreImage(secondPassResult.0, configuration: configuration)
-      if signposts.contains(.faceRestored) {
-        guard feedback(.faceRestored, signposts, nil) else { return (nil, nil, 1) }
-      }
-      let (result, scaleFactor) = upscaleImageAndToCPU(
-        secondPassResult.0, configuration: configuration,
-        colorCalibrationReference: colorCalibrationReference,
-        colorCalibrationMask: colorCalibrationMask,
-        isTransparentDecoder: alternativeDecoderVersion == .transparent)
-      if signposts.contains(.imageUpscaled) {
-        let _ = feedback(.imageUpscaled, signposts, nil)
-      }
+      guard
+        let (result, scaleFactor) = postprocessImage(
+          secondPassResult.0, configuration: configuration,
+          snapbackReference: snapback ? image : nil,
+          colorCalibrationReference: colorCalibrationReference,
+          colorCalibrationMask: colorCalibrationMask,
+          isTransparentDecoder: alternativeDecoderVersion == .transparent, signposts: signposts,
+          feedback: feedback)
+      else { return (nil, nil, 1) }
       let audio = secondPassResult.1?.rawValue.toCPU()
       if ImageGeneratorUtils.isVideoModel(modelVersion) {
         batchSize.0 = Int(configuration.numFrames)
@@ -5801,6 +5837,10 @@ extension LocalImageGenerator {
       tiledDiffusion: tiledDiffusion, teaCache: teaCache, causalInference: causalInference,
       cfgZeroStar: cfgZeroStar, isBF16: isBF16, weightsCache: weightsCache, of: FloatType.self)
     let initTimestep = sampler.timestep(for: strength, sampling: sampling)
+    // Full-strength edits start from noise and share the text sampler. Only this entry point
+    // opts in, so a prompt-only generation or a fully painted mask never restores the canvas.
+    let snapback =
+      configuration.snapback && ImageGeneratorUtils.isEditModel(modelVersion, modifier: modifier)
     guard
       initTimestep.startStep > 0 || modelVersion == .svdI2v || modelVersion == .seedvr2_3b
         || modelVersion == .seedvr2_7b
@@ -5810,7 +5850,7 @@ extension LocalImageGenerator {
         depth: depth, hints: hints, custom: custom, shuffles: shuffles, poses: poses,
         text: text, negativeText: negativeText, configuration: configuration,
         denoiserParameterization: denoiserParameterization, sampling: sampling,
-        colorCalibrationReference: colorCalibrationReference,
+        snapback: snapback, colorCalibrationReference: colorCalibrationReference,
         colorCalibrationMask: colorCalibrationMask,
         cancellation: cancellation, feedback: feedback)
     }
@@ -6457,7 +6497,7 @@ extension LocalImageGenerator {
           DynamicGraph.flags.remove(.disableMFAAppleNeuralEngineAndGpu)
         }
       }
-      var firstStageResult = modelPreloader.consumeFirstStageDecode(
+      let firstStageResult = modelPreloader.consumeFirstStageDecode(
         firstStage.decode(
           x, batchSize: (batchSize.0 - batchSize.1, 0),
           decoder: modelPreloader.retrieveFirstStageDecoder(
@@ -6470,18 +6510,15 @@ extension LocalImageGenerator {
       } else {
         guard feedback(.imageDecoded, signposts, nil) else { return (nil, nil, 1) }
       }
-      firstStageResult.0 = faceRestoreImage(firstStageResult.0, configuration: configuration)
-      if signposts.contains(.faceRestored) {
-        guard feedback(.faceRestored, signposts, nil) else { return (nil, nil, 1) }
-      }
-      let (result, scaleFactor) = upscaleImageAndToCPU(
-        firstStageResult.0, configuration: configuration,
-        colorCalibrationReference: colorCalibrationReference,
-        colorCalibrationMask: colorCalibrationMask,
-        isTransparentDecoder: alternativeDecoderVersion == .transparent)
-      if signposts.contains(.imageUpscaled) {
-        let _ = feedback(.imageUpscaled, signposts, nil)
-      }
+      guard
+        let (result, scaleFactor) = postprocessImage(
+          firstStageResult.0, configuration: configuration,
+          snapbackReference: snapback ? image : nil,
+          colorCalibrationReference: colorCalibrationReference,
+          colorCalibrationMask: colorCalibrationMask,
+          isTransparentDecoder: alternativeDecoderVersion == .transparent, signposts: signposts,
+          feedback: feedback)
+      else { return (nil, nil, 1) }
       if ImageGeneratorUtils.isVideoModel(modelVersion) {
         batchSize.0 = Int(configuration.numFrames)
       }

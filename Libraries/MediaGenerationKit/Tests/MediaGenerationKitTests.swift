@@ -369,6 +369,11 @@ final class MediaGenerationKitTests: XCTestCase {
     pipeline.configuration.stage2Shift = 0.7
     pipeline.configuration.stochasticSamplingGamma = 0.05
     pipeline.configuration.preserveOriginalAfterInpaint = true
+    pipeline.configuration.snapback = true
+    pipeline.configuration.snapbackPixelDifference = 12.5
+    pipeline.configuration.snapbackBlur = 3.5
+    pipeline.configuration.snapbackFeather = 120
+    pipeline.configuration.snapbackShadeMatch = false
     pipeline.configuration.t5TextEncoder = true
     pipeline.configuration.separateClipL = true
     pipeline.configuration.clipLText = "clip-l"
@@ -443,6 +448,11 @@ final class MediaGenerationKitTests: XCTestCase {
     XCTAssertEqual(runtime.stage2Shift, 0.7, accuracy: 0.0001)
     XCTAssertEqual(runtime.stochasticSamplingGamma, 0.05, accuracy: 0.0001)
     XCTAssertTrue(runtime.preserveOriginalAfterInpaint)
+    XCTAssertTrue(runtime.snapback)
+    XCTAssertEqual(runtime.snapbackPixelDifference, 12.5)
+    XCTAssertEqual(runtime.snapbackBlur, 3.5)
+    XCTAssertEqual(runtime.snapbackFeather, 120)
+    XCTAssertFalse(runtime.snapbackShadeMatch)
     XCTAssertTrue(runtime.t5TextEncoder)
     XCTAssertTrue(runtime.separateClipL)
     XCTAssertEqual(runtime.clipLText, "clip-l")

@@ -541,6 +541,23 @@ final class DrawThingsCLIInvocationTests: XCTestCase {
     }
   }
 
+  func testSnapbackDefaultsToOnOnlyForIdeogram46Edits() {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString, isDirectory: true)
+    let models: [(ModelVersion, SamplerModifier, Bool)] = [
+      (.ideogram4_6, .kontext, true), (.ideogram4_6, .none, false),
+      (.flux2, .kontext, false), (.qwenImage, .qwenimageEdit2511, false),
+    ]
+    for (version, modifier, enabled) in models {
+      let model = ModelZoo.Specification(
+        name: "Edit", file: "edit.ckpt", prefix: "", version: version, modifier: modifier)
+      let (configuration, _) = RecommendedSettingsResolver.resolve(
+        modelSpecification: model, overrideDictionary: nil, modelsDirectory: directory,
+        allowNetwork: false)
+      XCTAssertEqual(configuration.snapback, enabled)
+    }
+  }
+
   func testSeedVR2DefaultsToOneStepWithoutGuidanceAndWithColorFix() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
       UUID().uuidString, isDirectory: true)
