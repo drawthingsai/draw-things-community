@@ -1,6 +1,12 @@
 import Foundation
 import NNC
 
+#if canImport(SQLite3)
+  import SQLite3
+#else
+  import _SQLite3Shims
+#endif
+
 /// Qwen4-35B-A3B text decoder: ten blocks of three Gated DeltaNet layers and one Qwen Sparse
 /// Attention (QSA) layer, a softmax-routed MoE with a sigmoid-gated shared expert in every layer,
 /// four gated hyper-connection streams, and a hashed n-gram per-layer embedding (PLE) added to the
@@ -31,6 +37,8 @@ public struct Qwen4ModelConfiguration: Codable, Sendable {
   public var routedExperts = 8
   public var expertIntermediateSize = 512
   public var sharedIntermediateSize = 512
+  /// A layer with fewer slots than experts streams its routed weights through MoEWeightStreaming.
+  public var expertResidentSlots = Array(repeating: 256, count: 40)
   /// The decoder layer the PLE output joins, before its hyper-connection (`ple_layer_ids` [2] - 1).
   public var pleLayer = 1
   public var pleConvKernel = 4
@@ -65,10 +73,63 @@ public struct Qwen4ModelConfiguration: Codable, Sendable {
     return layerIndex % 4 != 3
   }
 
+  public func isStreamingLayer(_ layerIndex: Int) -> Bool {
+    expertResidentSlots[layerIndex] < expertCount
+  }
+
   /// The model inputs of one layer, after the shared ones (Qwen4CausalLM).
   public func layerInputCount(_ layerIndex: Int) -> Int {
     (layerIndex == pleLayer ? 2 : 0) + (isLinearAttentionLayer(layerIndex) ? 4 : 3)
   }
+}
+
+/// Keep the shared expert resident. Its projections follow the routed weights in the
+/// fused operators' parameter lists, under the same `.mlp.experts` prefix.
+public func Qwen4ResidentMappingSize(
+  checkpoint filePath: String, configuration: Qwen4ModelConfiguration
+) -> Int {
+  guard (0..<configuration.layers).contains(where: { configuration.isStreamingLayer($0) }) else {
+    return 0
+  }
+  var database: OpaquePointer?
+  defer { sqlite3_close(database) }
+  var trailer: OpaquePointer?
+  defer { sqlite3_finalize(trailer) }
+  var statement: OpaquePointer?
+  defer { sqlite3_finalize(statement) }
+  guard sqlite3_open_v2(filePath, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
+    sqlite3_prepare_v2(database, "PRAGMA user_version", -1, &trailer, nil) == SQLITE_OK,
+    sqlite3_step(trailer) == SQLITE_ROW,
+    sqlite3_prepare_v2(database, "SELECT name, type, data FROM tensors", -1, &statement, nil)
+      == SQLITE_OK
+  else { return 1 }
+  let trailerOffset = Int(UInt32(truncatingIfNeeded: sqlite3_column_int64(trailer, 0)))
+  var end = 0
+  while sqlite3_step(statement) == SQLITE_ROW {
+    guard let name = sqlite3_column_text(statement, 0).map({ String(cString: $0) }),
+      name.hasPrefix("__text_model__["),
+      (sqlite3_column_int64(statement, 1) >> 32) & 0x1000_0000 != 0,
+      let data = sqlite3_column_blob(statement, 2)
+    else { continue }
+    if name.hasSuffix(".mlp.experts-0-0]") || name.hasSuffix(".mlp.experts-0-1]")
+      || name.hasSuffix(".mlp.experts.down_proj-0-0]"),
+      let layer = name.components(separatedBy: "layers.").last?.components(separatedBy: ".").first
+        .flatMap(Int.init), (0..<configuration.layers).contains(layer),
+      configuration.isStreamingLayer(layer)
+    {
+      continue
+    }
+    // Codecs with a block size lead with it, in a word of its own.
+    let bytes = Int(sqlite3_column_bytes(statement, 2))
+    guard bytes == 16 || bytes == 24 else { return 1 }
+    let offset = data.loadUnaligned(fromByteOffset: bytes - 16, as: UInt64.self)
+    let length = data.loadUnaligned(fromByteOffset: bytes - 8, as: UInt64.self)
+    end = max(end, trailerOffset + Int(offset) + Int(length))
+  }
+  // On Metal a tensor's buffer takes up whole pages, however short its stored bytes are, and
+  // has to fit inside the mapping. Elsewhere the limit is ignored.
+  let pageSize = Int(getpagesize())
+  return (end + pageSize - 1) & -pageSize
 }
 
 /// Qwen4-35B-A3B's vision tower: Qwen3.5 27B's (no DeepStack), merging into 2,048-wide rows.
@@ -388,9 +449,10 @@ public func Qwen4Attention<FloatType: TensorNumeric>(
 /// MoERouting's softmax scoring takes the top 8 of the softmax over every expert and renormalizes
 /// them (the converter stores a zero selection bias). The shared expert joins the routed dispatch
 /// (`experts-0-2` / `-0-3`, `experts.down_proj-0-1`) and its output is scaled by
-/// `sigmoid(shared_expert_gate(x))`.
+/// `sigmoid(shared_expert_gate(x))`. When the routed experts stream, the shared expert
+/// runs separately while the pool fetches missing weights.
 public func Qwen4MoE(
-  prefix: String, x: Model.IO, tokenLength: Int,
+  prefix: String, x: Model.IO, tokenLength: Int, residentSlots: Int? = nil,
   configuration: Qwen4ModelConfiguration = .qwen4_35BA3B
 ) -> Model.IO {
   precondition(configuration.sharedIntermediateSize == configuration.expertIntermediateSize)
@@ -403,20 +465,68 @@ public func Qwen4MoE(
     scoring: .softmax, name: "\(prefix).routing")(
       logits.reshaped([tokenLength, experts], offset: [0, 0], strides: [experts + 1, 1]), bias, x)
   let pairs = tokenLength * configuration.routedExperts
-  let hidden = SegmentedSwiGLU(
-    segments: experts, count: configuration.expertIntermediateSize,
-    sharedExpertFused: true, name: "\(prefix).experts")([
-      routing[0], routing[3], routing[4], routing[1].reshaped([pairs, 1]), x,
-    ])
-  let down = SegmentedDense(
-    segments: experts, count: configuration.hiddenSize, noBias: true,
-    sharedExpertFused: true, name: "\(prefix).experts.down_proj")(
-      hidden[0], routing[3], routing[4], hidden[1])
+  let routed: Model.IO
+  let shared: Model.IO
+  if let residentSlots, residentSlots < experts {
+    precondition(residentSlots >= configuration.routedExperts)
+    let gateWeight = Parameter<Float>(
+      .GPU(0),
+      .HWC(
+        configuration.expertCount, configuration.expertIntermediateSize, configuration.hiddenSize),
+      name: "\(prefix).experts.streaming_gate")()
+    let upWeight = Parameter<Float>(
+      .GPU(0),
+      .HWC(
+        configuration.expertCount, configuration.expertIntermediateSize, configuration.hiddenSize),
+      name: "\(prefix).experts.streaming_up")()
+    let downWeight = Parameter<Float>(
+      .GPU(0),
+      .HWC(
+        configuration.expertCount, configuration.hiddenSize, configuration.expertIntermediateSize),
+      name: "\(prefix).experts.down_proj")()
+    let resident = MoEWeightStreaming(
+      residentSlots: residentSlots, routingWidth: configuration.routedExperts,
+      name: "\(prefix).expert_streaming")([
+        routing[3], routing[4], routing[1].reshaped([pairs, 1]), gateWeight, upWeight,
+        downWeight,
+      ])
+    let sharedHidden = SwiGLU(
+      count: configuration.sharedIntermediateSize,
+      name: "\(prefix).shared_experts")(x)
+    // Only the streaming operation emits a graph node. Its individual output views do not.
+    sharedHidden.add(dependencies: [resident])
+    shared = Dense(
+      count: configuration.hiddenSize, noBias: true, name: "\(prefix).shared_experts.down_proj")(
+        sharedHidden)
+    let hidden = SegmentedSwiGLU(
+      segments: 0, count: configuration.expertIntermediateSize,
+      functional: true, name: "\(prefix).experts.functional")([
+        routing[0], resident[0], resident[1], resident[3], resident[4], resident[2],
+      ])
+    hidden.add(dependencies: [shared])
+    routed = SegmentedDense(
+      segments: 0, count: configuration.hiddenSize, noBias: true, functional: true,
+      name: "\(prefix).experts.functional.down_proj")([
+        hidden, resident[0], resident[1], resident[5],
+      ])
+  } else {
+    let hidden = SegmentedSwiGLU(
+      segments: experts, count: configuration.expertIntermediateSize,
+      sharedExpertFused: true, name: "\(prefix).experts")([
+        routing[0], routing[3], routing[4], routing[1].reshaped([pairs, 1]), x,
+      ])
+    let down = SegmentedDense(
+      segments: experts, count: configuration.hiddenSize, noBias: true,
+      sharedExpertFused: true, name: "\(prefix).experts.down_proj")(
+        hidden[0], routing[3], routing[4], hidden[1])
+    routed = down[0]
+    shared = down[1]
+  }
   // Each token's routed rows, plus its shared expert row scaled by the sigmoid of the shared gate.
   let sharedGate = logits.reshaped(
     [tokenLength, 1], offset: [0, experts], strides: [experts + 1, 1])
   return ScatterAdd(count: tokenLength, countPerOutput: configuration.routedExperts)(
-    down[0], routing[2], down[1], sharedGate
+    routed, routing[2], shared, sharedGate
   ).reshaped([tokenLength, configuration.hiddenSize])
 }
 
@@ -581,7 +691,7 @@ public func Qwen4CausalLM<FloatType: TensorNumeric>(
     streams = mlpResidual.updatedStreams!
     let moe = Qwen4MoE(
       prefix: "\(prefix).mlp", x: mlpResidual.input, tokenLength: tokenLength,
-      configuration: configuration)
+      residentSlots: configuration.expertResidentSlots[layerIndex], configuration: configuration)
     pending = (moe, mlpResidual.writeGate!)
     if outputResiduals {
       residuals.append(

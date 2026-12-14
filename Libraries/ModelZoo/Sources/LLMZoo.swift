@@ -60,6 +60,13 @@ public struct LLMZoo: DownloadZoo {
         "A small but capable model that understands images. Strong at coding and excels at long-horizon work."
     ),
     Specification(
+      name: "Qwen 4 35B A3B (2-bit S)", file: "qwen_4_35b_a3b_i2x.ckpt",
+      engram: "qwen_4_35b_a3b_i4x.ngram",
+      version: .qwen_4_35b_a3b, huggingFaceLink: "Qwen/Qwen4-35B-A3B",
+      note:
+        "A fast model that understands images, with a long context window. Built for long-horizon work, and concise in its thinking."
+    ),
+    Specification(
       name: "Qwen 4 35B A3B (4-bit S)", file: "qwen_4_35b_a3b_i4x.ckpt",
       engram: "qwen_4_35b_a3b_i4x.ngram",
       version: .qwen_4_35b_a3b, huggingFaceLink: "Qwen/Qwen4-35B-A3B",
