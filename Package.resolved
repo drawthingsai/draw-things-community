@@ -5,7 +5,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/liuliu/ccv.git",
       "state" : {
-        "revision" : "9ac7a107932988c2a174e9e35f3805abdb9bd243"
+        "revision" : "886cdaf82e894bcc50a67ac8b4673293da15dbdc"
       }
     },
     {
@@ -46,7 +46,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/liuliu/s4nnc.git",
       "state" : {
-        "revision" : "c6170610f6963169b0e729a8bc95185033c00ab8"
+        "revision" : "95d3908294d4907b6c3e1ed780965cd91775f98e"
       }
     },
     {
