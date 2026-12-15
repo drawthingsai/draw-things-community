@@ -46,10 +46,8 @@ public struct Inkling2MiniConfiguration: Codable, Sendable {
   public var expertCount = 128
   public var routedExperts = 8
   public var expertIntermediateSize = 1_152
-  /// Rows of an expert's stored gate and up projections, and columns of its down projection: the
-  /// converter pads the checkpoint's `expertIntermediateSize` with zeros to a multiple of 256,
-  /// which ccv's kernels for GGUF-packed weights need of both dimensions of a weight. An FTQ store
-  /// keeps the checkpoint's own (`Inkling2MiniExpertStoredIntermediateSize`).
+  /// Gate/up rows and down columns per expert. Older stores pad to 1,280 for the original
+  /// Metal kernels. Read `Inkling2MiniExpertStoredIntermediateSize` for stores at native width.
   public var expertStoredIntermediateSize = 1_280
   public var gateSoftcap: Float = 4
   public var upSoftcap: Float = 25
