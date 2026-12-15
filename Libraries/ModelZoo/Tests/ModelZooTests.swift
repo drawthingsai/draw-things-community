@@ -30,6 +30,12 @@ final class ModelZooTests: XCTestCase {
     }
   }
 
+  func testLLMQwen38CheckpointsAreDeprecated() {
+    for file in ["qwen_3.8_27b_i2x.ckpt", "qwen_3.8_27b_i4x.ckpt", "qwen_3.8_27b_i8x.ckpt"] {
+      XCTAssertTrue(LLMZoo.isModelDeprecated(file), file)
+    }
+  }
+
   func testLLMQwen4CatalogAndEncoding() throws {
     for file in ["qwen_4_35b_a3b_i2x.ckpt", "qwen_4_35b_a3b_i4x.ckpt"] {
       let specification = try XCTUnwrap(LLMZoo.specificationForModel(file))

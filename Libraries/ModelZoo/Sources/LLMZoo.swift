@@ -43,19 +43,19 @@ public struct LLMZoo: DownloadZoo {
   public static let builtinSpecifications: [Specification] = [
     Specification(
       name: "Qwen 3.8 27B (2-bit S)", file: "qwen_3.8_27b_i2x.ckpt",
-      version: .qwen_3_5_27b, huggingFaceLink: "Qwen/Qwen3.8-27B",
+      version: .qwen_3_5_27b, deprecated: true, huggingFaceLink: "Qwen/Qwen3.8-27B",
       note:
         "A small but capable model that understands images. Strong at coding and excels at long-horizon work."
     ),
     Specification(
       name: "Qwen 3.8 27B (4-bit S)", file: "qwen_3.8_27b_i4x.ckpt",
-      version: .qwen_3_5_27b, huggingFaceLink: "Qwen/Qwen3.8-27B",
+      version: .qwen_3_5_27b, deprecated: true, huggingFaceLink: "Qwen/Qwen3.8-27B",
       note:
         "A small but capable model that understands images. Strong at coding and excels at long-horizon work."
     ),
     Specification(
       name: "Qwen 3.8 27B (8-bit S)", file: "qwen_3.8_27b_i8x.ckpt",
-      version: .qwen_3_5_27b,
+      version: .qwen_3_5_27b, deprecated: true,
       note:
         "A small but capable model that understands images. Strong at coding and excels at long-horizon work."
     ),
@@ -64,14 +64,14 @@ public struct LLMZoo: DownloadZoo {
       engram: "qwen_4_35b_a3b_i4x.ngram",
       version: .qwen_4_35b_a3b, huggingFaceLink: "Qwen/Qwen4-35B-A3B",
       note:
-        "A fast model that understands images, with a long context window. Built for long-horizon work, and concise in its thinking."
+        "A fast model that understands images and keeps its reasoning brief. Its long context helps it follow code changes across many files."
     ),
     Specification(
       name: "Qwen 4 35B A3B (4-bit S)", file: "qwen_4_35b_a3b_i4x.ckpt",
       engram: "qwen_4_35b_a3b_i4x.ngram",
       version: .qwen_4_35b_a3b, huggingFaceLink: "Qwen/Qwen4-35B-A3B",
       note:
-        "A fast model that understands images, with a long context window. Built for long-horizon work, and concise in its thinking."
+        "A fast model that understands images and keeps its reasoning brief. Its long context helps it follow code changes across many files."
     ),
     Specification(
       name: "DeepSeek 4.1 Flash 0910 (2-bit S)", file: "deepseek_4.1_flash_0910_i2x.ckpt",
