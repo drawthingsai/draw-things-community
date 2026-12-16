@@ -4471,9 +4471,11 @@ extension DrawThingsCLI {
         : (canvas: nil, moodboard: Array(imageSizes.indices))
       let hasCanvas = canvasIndex != nil || imageInput.video != nil
       if imageInput.video != nil {
-        guard modelSpecification.version == .minimaxH3,
-          ImageGeneratorUtils.modifierForModel(
-            modelSpecification.file, LoRAs: configuration.loras.compactMap { $0.file }) == .ref2va
+        guard
+          ImageGeneratorUtils.isMiniMaxH3Ref2VA(
+            modelSpecification.version,
+            modifier: ImageGeneratorUtils.modifierForModel(
+              modelSpecification.file, LoRAs: configuration.loras.compactMap { $0.file }))
         else {
           throw ValidationError("--video requires a MiniMax H3 Ref2VA checkpoint.")
         }
@@ -4550,8 +4552,10 @@ extension DrawThingsCLI {
           throw ValidationError("--audio supports LongCat-Video-Avatar 1.5 and MiniMax H3 Ref2VA.")
         }
         if modelSpecification.version == .minimaxH3,
-          ImageGeneratorUtils.modifierForModel(
-            modelSpecification.file, LoRAs: configuration.loras.compactMap { $0.file }) != .ref2va
+          !ImageGeneratorUtils.isMiniMaxH3Ref2VA(
+            modelSpecification.version,
+            modifier: ImageGeneratorUtils.modifierForModel(
+              modelSpecification.file, LoRAs: configuration.loras.compactMap { $0.file }))
         {
           throw ValidationError("--audio requires a MiniMax H3 Ref2VA checkpoint.")
         }
@@ -5555,54 +5559,12 @@ private func loadInputVideoTensor(
     throw DrawThingsCLIError.invalidInputImagePath(filePath)
   }
   #if canImport(AVFoundation) && canImport(CoreMedia) && canImport(CoreGraphics)
-    let generator = AVAssetImageGenerator(asset: AVURLAsset(url: URL(fileURLWithPath: filePath)))
-    generator.appliesPreferredTrackTransform = true
-    generator.requestedTimeToleranceBefore = .zero
-    generator.requestedTimeToleranceAfter = .zero
+    let asset = AVURLAsset(url: URL(fileURLWithPath: filePath))
     guard
-      let bitmapContext = CGContext(
-        data: nil, width: imageWidth, height: imageHeight, bitsPerComponent: 8,
-        bytesPerRow: imageWidth * 4, space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue
-          | CGImageAlphaInfo.noneSkipLast.rawValue), let data = bitmapContext.data
-    else {
-      throw DrawThingsCLIError.invalidInputVideo(filePath)
-    }
-    bitmapContext.interpolationQuality = .high
-    let rgba = data.assumingMemoryBound(to: UInt8.self)
-    var tensor = Tensor<FloatType>(.CPU, .NHWC(numFrames, imageHeight, imageWidth, 3))
-    for frame in 0..<numFrames {
-      // A time past the end of the video has no image, which leaves the last frame in place.
-      if let image = try? generator.copyCGImage(
-        at: CMTime(seconds: Double(frame) / framesPerSecond, preferredTimescale: 6_000),
-        actualTime: nil)
-      {
-        var scaledWidth = imageWidth
-        var scaledHeight = imageHeight
-        if image.width * imageHeight > image.height * imageWidth {
-          scaledWidth = Int(
-            (Double(image.width) * Double(imageHeight) / Double(image.height)).rounded())
-        } else {
-          scaledHeight = Int(
-            (Double(image.height) * Double(imageWidth) / Double(image.width)).rounded())
-        }
-        bitmapContext.draw(
-          image,
-          in: CGRect(
-            x: (imageWidth - scaledWidth) / 2, y: (imageHeight - scaledHeight) / 2,
-            width: scaledWidth, height: scaledHeight))
-      } else if frame == 0 {
-        throw DrawThingsCLIError.invalidInputVideo(filePath)
-      }
-      for y in 0..<imageHeight {
-        for x in 0..<imageWidth {
-          for channel in 0..<3 {
-            tensor[frame, y, x, channel] = FloatType(
-              Float(rgba[(y * imageWidth + x) * 4 + channel]) / 127.5 - 1)
-          }
-        }
-      }
-    }
+      let tensor = ImageGeneratorUtils.videoTensor(
+        from: asset, imageWidth: imageWidth, imageHeight: imageHeight,
+        framesPerSecond: framesPerSecond, numFrames: numFrames)
+    else { throw DrawThingsCLIError.invalidInputVideo(filePath) }
     return tensor
   #else
     throw ValidationError("--video is not supported on this platform.")

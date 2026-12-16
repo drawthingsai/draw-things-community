@@ -88,11 +88,16 @@ extension ImageGeneratorDeviceType {
   }
 }
 
+public enum ImageGenerationRequestSource {
+  case device(name: String, type: ImageGeneratorDeviceType)
+  case mcp(isVideo: Bool)
+}
+
 // Note that all these delegate callbacks will happen on main thread.
 public protocol ImageGenerationServiceDelegate: AnyObject {
   func didReceiveGenerationRequest(
-    cancellation: @escaping () -> Void, signposts: Set<ImageGeneratorSignpost>, user: String,
-    deviceType: ImageGeneratorDeviceType)
+    cancellation: @escaping () -> Void, signposts: Set<ImageGeneratorSignpost>,
+    source: ImageGenerationRequestSource)
   func didUpdateGenerationProgress(
     signpost: ImageGeneratorSignpost, signposts: Set<ImageGeneratorSignpost>)
   func didCompleteGenerationResponse(success: Bool)
@@ -467,7 +472,7 @@ public final class ImageGenerationServiceImpl: ImageGenerationServiceProvider {
       let deviceType = ImageGeneratorDeviceType(from: request.device) ?? .laptop
       DispatchQueue.main.async {
         delegate.didReceiveGenerationRequest(
-          cancellation: cancel, signposts: signposts, user: user, deviceType: deviceType)
+          cancellation: cancel, signposts: signposts, source: .device(name: user, type: deviceType))
       }
     }
     do {

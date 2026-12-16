@@ -177,6 +177,10 @@ public struct ImageGeneratorUtils {
     return .none
   }
 
+  public static func isMiniMaxH3Ref2VA(_ version: ModelVersion, modifier: SamplerModifier) -> Bool {
+    version == .minimaxH3 && modifier == .ref2va
+  }
+
   public static func isEditModel(_ modelVersion: ModelVersion, modifier: SamplerModifier) -> Bool {
     switch modifier {
     case .editing, .kontext, .kontextKv, .qwenimageEditPlus, .qwenimageEdit2511:

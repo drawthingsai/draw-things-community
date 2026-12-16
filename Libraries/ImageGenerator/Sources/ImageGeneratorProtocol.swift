@@ -43,6 +43,12 @@ public protocol ImageGenerator {
   ) throws -> ([Tensor<FloatType>]?, [Tensor<Float>]?, Int)
 }
 
+/// A generator backed by a Draw Things server.
+public protocol RemoteImageGeneratorProtocol: ImageGenerator {
+  var serverIdentifier: UInt64 { get }
+  var supportsVideoReference: Bool { get }
+}
+
 extension ImageGeneratorSignpost {
   public var description: String {
     switch self {

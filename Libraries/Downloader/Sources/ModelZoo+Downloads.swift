@@ -355,6 +355,7 @@ extension ModelZoo {
         ($0.deprecated == true && isBuiltinModel($0.file)) || !isModelDownloaded($0) ? nil : $0.file
       })
     community = communityOnDisk.filter { !availableModels.contains($0.file) }
+    OnlineModelLister.refreshModelFallbacks()
   }
 
   public static func mergeCommunityAndUncuratedFileSHA256() {

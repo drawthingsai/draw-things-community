@@ -1,9 +1,11 @@
 import AVFoundation
+import Atomics
 import AudioToolbox
+import CoreGraphics
 import CoreMedia
 import Diffusion
+import Foundation
 import NNC
-import UIKit
 
 public protocol VideoExporterDelegate: AnyObject {
   func didProcessedFrameCount(processedFrameCount: Int)
@@ -33,13 +35,12 @@ public final class VideoExporter {
   private var pixelBufferPool: CVPixelBufferPool? = nil
   private var exportingImageSize: CGSize? = nil
   private var processedFrameCount = 0
-  private var aborted = false
+  // Cancellation must be visible while the export queue is draining buffered frames.
+  private let aborted = ManagedAtomic(false)
   private var exportAudioSampleRate: Double? = nil
 
   public func abortVideoExporting() {
-    videoExportQueue.async {
-      self.aborted = true
-    }
+    aborted.store(true, ordering: .releasing)
   }
   private let format: Format
   public init(format: Format) {
@@ -50,6 +51,7 @@ public final class VideoExporter {
     frameDuration: CMTime, outputFileURL: URL, imageSize: CGSize,
     audioSampleRate: Double? = nil, completion: @escaping (Bool) -> Void
   ) {
+    aborted.store(false, ordering: .releasing)
     self.isExportingInProgress = true
     self.exportingImageSize = imageSize
 
@@ -58,7 +60,6 @@ public final class VideoExporter {
       self.pendingAudioSegments.removeAll()
       self.frameAppendingFinished = false
       self.audioAppendingFinished = false
-      self.aborted = false
       self.exportAudioSampleRate = audioSampleRate
       self.processedFrameCount = 0
       self.initialVideoExportingOnExporterQueue(
@@ -92,7 +93,7 @@ public final class VideoExporter {
     precondition(audio.shape[1] > 0)
     precondition(timing >= 0)
     videoExportQueue.async {
-      guard !self.aborted else { return }
+      guard !self.aborted.load(ordering: .acquiring) else { return }
       if let lastTiming = self.pendingAudioSegments.last?.timing {
         precondition(timing >= lastTiming)
       }
@@ -104,7 +105,7 @@ public final class VideoExporter {
     frame: Tensor<FloatType>, completion: @escaping () -> Void
   ) {
     videoExportQueue.async {
-      guard !self.aborted else { return }
+      guard !self.aborted.load(ordering: .acquiring) else { return }
       self.processedFrameCount += 1  // for the original frame
       self.delegate?.didProcessedFrameCount(processedFrameCount: self.processedFrameCount)
       self.appendFrameToExport(frame: frame)
@@ -113,7 +114,7 @@ public final class VideoExporter {
   }
 
   private func appendFrameToExport(frame: Tensor<FloatType>) {
-    guard let exportingImageSize = exportingImageSize, !aborted,
+    guard let exportingImageSize = exportingImageSize, !aborted.load(ordering: .acquiring),
       let pixelBufferPool = pixelBufferPool
     else {
       return
@@ -267,6 +268,10 @@ public final class VideoExporter {
       guard let self = self else { return }
       while videoWriterInput.isReadyForMoreMediaData {
         guard !completionCalled else { return }
+        if self.aborted.load(ordering: .acquiring) {
+          cancelAndComplete()
+          return
+        }
         if let buffer = self.pendingFrames.first {
           guard pixelBufferAdaptor.append(buffer, withPresentationTime: time) else {
             cancelAndComplete()
@@ -275,19 +280,13 @@ public final class VideoExporter {
           time = CMTimeAdd(time, frameDuration)
           self.pendingFrames.removeFirst()
         } else {
-          if self.pendingFrames.isEmpty, self.frameAppendingFinished {
-            if !videoInputFinished {
-              videoWriterInput.markAsFinished()
-              videoInputFinished = true
-            }
-            finishWritingIfReady()
-            break
-          } else if self.aborted {
-            cancelAndComplete()
-            return
-          } else {
-            break
+          guard self.frameAppendingFinished else { break }
+          if !videoInputFinished {
+            videoWriterInput.markAsFinished()
+            videoInputFinished = true
           }
+          finishWritingIfReady()
+          break
         }
       }
       Thread.sleep(forTimeInterval: 0.01)
@@ -300,7 +299,7 @@ public final class VideoExporter {
       }
       while audioWriterInput.isReadyForMoreMediaData {
         guard !completionCalled else { return }
-        if self.aborted {
+        if self.aborted.load(ordering: .acquiring) {
           cancelAndComplete()
           return
         }

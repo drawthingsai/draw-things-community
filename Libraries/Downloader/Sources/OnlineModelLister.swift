@@ -16,6 +16,18 @@ extension OnlineModelLister {
       return internalMemorizer
     }
   }
+
+  static func refreshModelFallbacks() {
+    dispatchPrecondition(condition: .onQueue(.main))
+    // onlineSpecifications omits community entries for display. Remote generation still
+    // resolves those checkpoints by filename, including when deciding which inputs to send.
+    let files = memorizer
+    let community = files.isEmpty ? [] : ModelZoo.community.filter { files.contains($0.file) }
+    let specifications = community + ModelZoo.onlineSpecifications
+    ModelZoo.fallbackMapping = Dictionary(specifications.map { ($0.file, $0) }) { first, _ in first
+    }
+  }
+
   public static func setOnline(
     files: [String], models: [ModelZoo.Specification], LoRAs: [LoRAZoo.Specification],
     controlNets: [ControlNetZoo.Specification],
@@ -30,9 +42,7 @@ extension OnlineModelLister {
     Self.controlNets = controlNets
     Self.textualInversions = textualInversions
     // Now set fallbacks.
-    ModelZoo.fallbackMapping = Dictionary(ModelZoo.onlineSpecifications.map { ($0.file, $0) }) {
-      v, _ in v
-    }
+    refreshModelFallbacks()
     LoRAZoo.fallbackMapping = Dictionary(LoRAZoo.onlineSpecifications.map { ($0.file, $0) }) {
       v, _ in v
     }

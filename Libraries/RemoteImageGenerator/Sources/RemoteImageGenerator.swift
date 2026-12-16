@@ -32,11 +32,13 @@ extension DeviceType {
   }
 }
 
-public struct RemoteImageGenerator: ImageGenerator {
+public struct RemoteImageGenerator: RemoteImageGeneratorProtocol {
   private let logger = Logger(label: "com.draw-things.remote-image-generator")
   public static var suppressLogs: Bool = false
   public let client: ImageGenerationClientWrapper
   public let serverIdentifier: UInt64
+  // Cloud Compute uses the authenticated generation path and cannot accept reference clips.
+  public var supportsVideoReference: Bool { authenticationHandler == nil }
   public let name: String
   public let deviceType: ImageGeneratorDeviceType
   private var fileExistsCall: UnaryCall<FileListRequest, FileExistenceResponse>? = nil
