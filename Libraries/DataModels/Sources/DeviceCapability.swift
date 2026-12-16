@@ -50,6 +50,7 @@ private func isMacCatalystBuild() -> Bool {
 
 public struct DeviceCapability {
   public enum WeightsStreaming: Int, CaseIterable, Sendable {
+    case minimal = -1
     case _8GiB = 8
     case _16GiB = 16
     case _24GiB = 24
@@ -60,6 +61,13 @@ public struct DeviceCapability {
     case _64GiB = 64
     case _72GiB = 72
     case disabled = 0
+
+    /// Models with fixed GiB tiers treat Minimal as the 8 GiB ceiling.
+    public var residentTiers: ArraySlice<Self> {
+      let tiers = Self.allCases
+      let ceiling = self == .minimal ? Self._8GiB : self
+      return tiers[tiers.firstIndex(of: ._8GiB)!...tiers.firstIndex(of: ceiling)!]
+    }
   }
 
   public static var weightsStreaming: WeightsStreaming {
