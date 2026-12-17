@@ -2,6 +2,20 @@ import ModelZoo
 import XCTest
 
 final class ModelZooTests: XCTestCase {
+  func testLLMDeepSeek41FlashCatalog() throws {
+    let engram = "deepseek_4.1_flash_1214_i2x.engram"
+    for suffix in ["i2x", "i3x"] {
+      let file = "deepseek_4.1_flash_1214_\(suffix).ckpt"
+      let specification = try XCTUnwrap(LLMZoo.specificationForModel(file))
+      XCTAssertEqual(specification.version, .deepseek_4_1_flash)
+      XCTAssertEqual(specification.requiredFiles, [file, engram])
+      XCTAssertEqual(
+        specification.files, [file, engram, "deepseek_4.1_flash_1214_dspark_i4x.ckpt"])
+      XCTAssertFalse(LLMZoo.isModelDeprecated(file))
+      XCTAssertTrue(LLMZoo.isModelDeprecated("deepseek_4.1_flash_1017_\(suffix).ckpt"))
+    }
+  }
+
   func testLLMInkling2SmallCatalogAndEncoding() throws {
     let specification = try XCTUnwrap(LLMZoo.specificationForModel("inkling_2_small_i2x.ckpt"))
     XCTAssertEqual(specification.version.rawValue, "inkling_2_small")

@@ -83,7 +83,8 @@ public struct LLMZoo: DownloadZoo {
       name: "DeepSeek 4.1 Flash 1017 (2-bit S)", file: "deepseek_4.1_flash_1017_i2x.ckpt",
       engram: "deepseek_4.1_flash_1017_i2x.engram",
       draftFile: "deepseek_4.1_flash_1017_dspark_i4x.ckpt",
-      version: .deepseek_4_1_flash, huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      version: .deepseek_4_1_flash, deprecated: true,
+      huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
       note:
         "The most capable model, with frontier intelligence and image understanding. Built for long-horizon work and the most complex problems."
     ),
@@ -91,9 +92,26 @@ public struct LLMZoo: DownloadZoo {
       name: "DeepSeek 4.1 Flash 1017 (3-bit S)", file: "deepseek_4.1_flash_1017_i3x.ckpt",
       engram: "deepseek_4.1_flash_1017_i2x.engram",
       draftFile: "deepseek_4.1_flash_1017_dspark_i4x.ckpt",
-      version: .deepseek_4_1_flash, huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      version: .deepseek_4_1_flash, deprecated: true,
+      huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
       note:
         "The most capable model, with frontier intelligence and image understanding. Built for long-horizon work and the most complex problems."
+    ),
+    Specification(
+      name: "DeepSeek 4.1 Flash 1214 (2-bit S)", file: "deepseek_4.1_flash_1214_i2x.ckpt",
+      engram: "deepseek_4.1_flash_1214_i2x.engram",
+      draftFile: "deepseek_4.1_flash_1214_dspark_i4x.ckpt",
+      version: .deepseek_4_1_flash, huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      note:
+        "One of the most capable open-weight models, with image understanding and strong coding skills. Updated December 14, 2026, with improved autonomy and faster parallel tool calling."
+    ),
+    Specification(
+      name: "DeepSeek 4.1 Flash 1214 (3-bit S)", file: "deepseek_4.1_flash_1214_i3x.ckpt",
+      engram: "deepseek_4.1_flash_1214_i2x.engram",
+      draftFile: "deepseek_4.1_flash_1214_dspark_i4x.ckpt",
+      version: .deepseek_4_1_flash, huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      note:
+        "One of the most capable open-weight models, with image understanding and strong coding skills. Updated December 14, 2026, with improved autonomy and faster parallel tool calling."
     ),
     Specification(
       name: "DeepSeek 4 Flash 0731 (2-bit S)", file: "deepseek_4_flash_0731_i2x.ckpt",
