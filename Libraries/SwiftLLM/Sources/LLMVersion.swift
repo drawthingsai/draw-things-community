@@ -1,6 +1,13 @@
 import Foundation
 
 public enum LLMVersion: String, Codable, Hashable {
+  public enum Minor: String, Codable, Hashable {
+    case _0731 = "0731"
+    case _0910 = "0910"
+    case _1017 = "1017"
+    case _1214 = "1214"
+  }
+
   case qwen_3_5_4b = "qwen_3.5_4b"
   case qwen_3_5_9b = "qwen_3.5_9b"
   case qwen_3_5_27b = "qwen_3.5_27b"

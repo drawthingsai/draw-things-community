@@ -8,12 +8,41 @@ final class ModelZooTests: XCTestCase {
       let file = "deepseek_4.1_flash_1214_\(suffix).ckpt"
       let specification = try XCTUnwrap(LLMZoo.specificationForModel(file))
       XCTAssertEqual(specification.version, .deepseek_4_1_flash)
+      XCTAssertEqual(specification.minor, ._1214)
+      XCTAssertEqual(
+        try JSONDecoder().decode(
+          LLMZoo.Specification.self, from: JSONEncoder().encode(specification)),
+        specification)
       XCTAssertEqual(specification.requiredFiles, [file, engram])
       XCTAssertEqual(
         specification.files, [file, engram, "deepseek_4.1_flash_1214_dspark_i4x.ckpt"])
       XCTAssertFalse(LLMZoo.isModelDeprecated(file))
-      XCTAssertTrue(LLMZoo.isModelDeprecated("deepseek_4.1_flash_1017_\(suffix).ckpt"))
+      let previous = try XCTUnwrap(
+        LLMZoo.specificationForModel("deepseek_4.1_flash_1017_\(suffix).ckpt"))
+      XCTAssertEqual(previous.minor, ._1017)
+      XCTAssertTrue(LLMZoo.isModelDeprecated(previous.file))
     }
+  }
+
+  func testLLMSpecificationMinorPreservesLeadingZeros() throws {
+    for (file, tag) in [
+      ("deepseek_4_flash_0731_i2x.ckpt", "0731"), ("deepseek_4.1_flash_0910_i2x.ckpt", "0910"),
+    ] {
+      let specification = try XCTUnwrap(LLMZoo.specificationForModel(file))
+      let data = try JSONEncoder().encode(specification)
+      let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+      XCTAssertEqual(json["minor"] as? String, tag)
+      XCTAssertEqual(try JSONDecoder().decode(LLMZoo.Specification.self, from: data), specification)
+    }
+  }
+
+  func testLLMSpecificationIgnoresUnknownMinor() throws {
+    let json = """
+      {"name":"Future release","file":"future.ckpt","version":"deepseek_4.1_flash","minor":"0115a"}
+      """
+    let specification = try JSONDecoder().decode(LLMZoo.Specification.self, from: Data(json.utf8))
+    XCTAssertNil(specification.minor)
+    XCTAssertEqual(specification.version, .deepseek_4_1_flash)
   }
 
   func testLLMInkling2SmallCatalogAndEncoding() throws {
@@ -101,6 +130,7 @@ final class ModelZooTests: XCTestCase {
     let specification = try JSONDecoder().decode(
       LLMZoo.Specification.self, from: Data(json.utf8))
 
+    XCTAssertNil(specification.minor)
     XCTAssertNil(specification.engram)
     XCTAssertNil(specification.draftFile)
     XCTAssertTrue(LLMZoo.isModelDownloaded(specification, memorizedBy: [specification.file]))

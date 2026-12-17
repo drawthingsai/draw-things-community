@@ -10,13 +10,14 @@ public struct LLMZoo: DownloadZoo {
     /// runs without it.
     public let draftFile: String?
     public let version: LLMVersion
+    public let minor: LLMVersion.Minor?
     public let deprecated: Bool?
     public let huggingFaceLink: String?
     public let note: String?
 
     public init(
       name: String, file: String, engram: String? = nil, draftFile: String? = nil,
-      version: LLMVersion, deprecated: Bool? = nil,
+      version: LLMVersion, minor: LLMVersion.Minor? = nil, deprecated: Bool? = nil,
       huggingFaceLink: String? = nil, note: String? = nil
     ) {
       self.name = name
@@ -24,9 +25,26 @@ public struct LLMZoo: DownloadZoo {
       self.engram = engram
       self.draftFile = draftFile
       self.version = version
+      self.minor = minor
       self.deprecated = deprecated
       self.huggingFaceLink = huggingFaceLink
       self.note = note
+    }
+
+    public init(from decoder: Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      // A newer catalog can name a release whose allocation this build doesn't know.
+      let minor = try container.decodeIfPresent(String.self, forKey: .minor)
+      self.init(
+        name: try container.decode(String.self, forKey: .name),
+        file: try container.decode(String.self, forKey: .file),
+        engram: try container.decodeIfPresent(String.self, forKey: .engram),
+        draftFile: try container.decodeIfPresent(String.self, forKey: .draftFile),
+        version: try container.decode(LLMVersion.self, forKey: .version),
+        minor: minor.flatMap(LLMVersion.Minor.init(rawValue:)),
+        deprecated: try container.decodeIfPresent(Bool.self, forKey: .deprecated),
+        huggingFaceLink: try container.decodeIfPresent(String.self, forKey: .huggingFaceLink),
+        note: try container.decodeIfPresent(String.self, forKey: .note))
     }
 
     /// Every file the model downloads: the checkpoint, then its companions.
@@ -76,14 +94,14 @@ public struct LLMZoo: DownloadZoo {
     Specification(
       name: "DeepSeek 4.1 Flash 0910 (2-bit S)", file: "deepseek_4.1_flash_0910_i2x.ckpt",
       engram: "deepseek_4.1_flash_0910_i2x.engram",
-      version: .deepseek_4_1_flash, deprecated: true,
+      version: .deepseek_4_1_flash, minor: ._0910, deprecated: true,
       huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash"
     ),
     Specification(
       name: "DeepSeek 4.1 Flash 1017 (2-bit S)", file: "deepseek_4.1_flash_1017_i2x.ckpt",
       engram: "deepseek_4.1_flash_1017_i2x.engram",
       draftFile: "deepseek_4.1_flash_1017_dspark_i4x.ckpt",
-      version: .deepseek_4_1_flash, deprecated: true,
+      version: .deepseek_4_1_flash, minor: ._1017, deprecated: true,
       huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
       note:
         "The most capable model, with frontier intelligence and image understanding. Built for long-horizon work and the most complex problems."
@@ -92,7 +110,7 @@ public struct LLMZoo: DownloadZoo {
       name: "DeepSeek 4.1 Flash 1017 (3-bit S)", file: "deepseek_4.1_flash_1017_i3x.ckpt",
       engram: "deepseek_4.1_flash_1017_i2x.engram",
       draftFile: "deepseek_4.1_flash_1017_dspark_i4x.ckpt",
-      version: .deepseek_4_1_flash, deprecated: true,
+      version: .deepseek_4_1_flash, minor: ._1017, deprecated: true,
       huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
       note:
         "The most capable model, with frontier intelligence and image understanding. Built for long-horizon work and the most complex problems."
@@ -101,7 +119,8 @@ public struct LLMZoo: DownloadZoo {
       name: "DeepSeek 4.1 Flash 1214 (2-bit S)", file: "deepseek_4.1_flash_1214_i2x.ckpt",
       engram: "deepseek_4.1_flash_1214_i2x.engram",
       draftFile: "deepseek_4.1_flash_1214_dspark_i4x.ckpt",
-      version: .deepseek_4_1_flash, huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      version: .deepseek_4_1_flash, minor: ._1214,
+      huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
       note:
         "One of the most capable open-weight models, with image understanding and strong coding skills. Updated December 14, 2026, with improved autonomy and faster parallel tool calling."
     ),
@@ -109,13 +128,15 @@ public struct LLMZoo: DownloadZoo {
       name: "DeepSeek 4.1 Flash 1214 (3-bit S)", file: "deepseek_4.1_flash_1214_i3x.ckpt",
       engram: "deepseek_4.1_flash_1214_i2x.engram",
       draftFile: "deepseek_4.1_flash_1214_dspark_i4x.ckpt",
-      version: .deepseek_4_1_flash, huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      version: .deepseek_4_1_flash, minor: ._1214,
+      huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
       note:
         "One of the most capable open-weight models, with image understanding and strong coding skills. Updated December 14, 2026, with improved autonomy and faster parallel tool calling."
     ),
     Specification(
       name: "DeepSeek 4 Flash 0731 (2-bit S)", file: "deepseek_4_flash_0731_i2x.ckpt",
-      version: .deepseek_4_flash, huggingFaceLink: "deepseek-ai/DeepSeek-V4-Flash-0731",
+      version: .deepseek_4_flash, minor: ._0731,
+      huggingFaceLink: "deepseek-ai/DeepSeek-V4-Flash-0731",
       note:
         "A fast, powerful text-only model. Thrives on long-horizon, more complex problems, in coding and beyond."
     ),
