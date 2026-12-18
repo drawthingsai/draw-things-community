@@ -1,6 +1,39 @@
-# Browser-backed web search
+# Web search
 
 DuckDuckGo and Sogou offer an HTTP path with persistent WebKit fallback. The [Sogou study](#sogou-browser-fallback-and-quality-study--2026-09-08) includes its transport and relevance measurements.
+
+## SearXNG
+
+In Local Code, choose **Settings → Search Provider → SearXNG** and enter the
+instance URL. For example, `https://example.org/searxng/` searches
+`https://example.org/searxng/search`. Use HTTPS or a local HTTP server.
+On a phone, `localhost` refers to the phone. To reach a Mac, use its network
+address and allow local network access.
+
+Choose an instance you trust with your queries. The [SearXNG Search API](https://docs.searxng.org/dev/search_api.html)
+must allow automated requests and JSON output without a login. To enable JSON,
+add `json` to the existing `search.formats` list in `settings.yml` and restart
+the instance. For an HTML-only installation, the resulting setting is
+
+```yaml
+search:
+  formats: [html, json]
+```
+
+`SearXNGSearch(baseURL:).search(query:options:completion:)` posts form data
+to `/search`. It passes freshness and page numbers through, preserves SearXNG's
+ranking, and deduplicates URLs across pages. The instance controls the
+engines, language and safe search. An HTTP 403 can indicate disabled JSON
+output and a 429 can indicate an instance limiter. Redirects are refused and
+no other provider receives a failed query.
+
+Both Local Code agent commands accept `--web-search-provider searxng` with
+`--web-search-base-url`. To check a local instance without loading a model, run
+
+```sh
+bazel run //Apps:WebSearchCLI -- search 'Swift programming' \
+  --provider searxng --base-url http://localhost:8080 --pages 2 --max-results 15
+```
 
 ## Brave Search API
 

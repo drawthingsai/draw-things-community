@@ -236,18 +236,8 @@ public struct DuckDuckGoSearch {
       userAgent: options.userAgent, referrer: URL(string: "/", relativeTo: endpoint)?.absoluteURL)
     request.setValue(
       "application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-    request.httpBody = Self.formURLEncodedData(parameters)
+    request.httpBody = formURLEncodedData(parameters)
     return request
-  }
-
-  static func formURLEncodedData(_ parameters: [(String, String)]) -> Data {
-    var components = URLComponents()
-    components.queryItems = parameters.map { URLQueryItem(name: $0.0, value: $0.1) }
-    let encoded =
-      components.percentEncodedQuery?
-      .replacingOccurrences(of: "+", with: "%2B")
-      .replacingOccurrences(of: "%20", with: "+") ?? ""
-    return Data(encoded.utf8)
   }
 
   static func decodeBody(_ data: Data) -> String? {

@@ -307,7 +307,7 @@ final class DuckDuckGoFallbackTests: XCTestCase {
       endpoint: endpoint, query: "C++ & Swift", options: DuckDuckGoSearchOptions())
     XCTAssertTrue(request.url!.absoluteString.contains("C%2B%2B"))
     XCTAssertEqual(
-      String(data: DuckDuckGoSearch.formURLEncodedData([("q", "C++ & Swift")]), encoding: .utf8),
+      String(data: formURLEncodedData([("q", "C++ & Swift")]), encoding: .utf8),
       "q=C%2B%2B+%26+Swift")
   }
 

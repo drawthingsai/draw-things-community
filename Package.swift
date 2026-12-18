@@ -568,7 +568,8 @@ let package = Package(
     .target(
       name: "WebSearch",
       dependencies: [
-        .product(name: "SwiftSoup", package: "SwiftSoup")
+        "Utils",
+        .product(name: "SwiftSoup", package: "SwiftSoup"),
       ],
       path: "Libraries/WebSearch/Sources"
     ),
@@ -725,6 +726,7 @@ if FileManager.default.fileExists(atPath: localCodePath) {
     ),
     .target(
       name: "RemoteAPI",
+      dependencies: ["Utils"],
       path: "Libraries/RemoteAPI/Sources"
     ),
     .target(

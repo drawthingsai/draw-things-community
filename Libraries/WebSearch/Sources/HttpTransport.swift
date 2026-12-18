@@ -25,15 +25,17 @@ extension HttpTransport {
 
 /// `URLSession`-backed HTTP transport.
 public struct URLSessionHttpTransport: HttpTransport {
-  private static let defaultSession: URLSession = {
+  private static let defaultSession = URLSession(configuration: configuration)
+
+  static var configuration: URLSessionConfiguration {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.urlCache = nil
     configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
     configuration.httpCookieStorage = nil
     configuration.httpShouldSetCookies = false
     configuration.urlCredentialStorage = nil
-    return URLSession(configuration: configuration)
-  }()
+    return configuration
+  }
 
   private let session: URLSession
 
@@ -65,4 +67,14 @@ public struct URLSessionHttpTransport: HttpTransport {
     }
     .resume()
   }
+}
+
+func formURLEncodedData(_ parameters: [(String, String)]) -> Data {
+  var components = URLComponents()
+  components.queryItems = parameters.map { URLQueryItem(name: $0.0, value: $0.1) }
+  let encoded =
+    components.percentEncodedQuery?
+    .replacingOccurrences(of: "+", with: "%2B")
+    .replacingOccurrences(of: "%20", with: "+") ?? ""
+  return Data(encoded.utf8)
 }

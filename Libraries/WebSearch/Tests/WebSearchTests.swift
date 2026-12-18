@@ -7,6 +7,9 @@ import XCTest
 #if canImport(FoundationNetworking)
   import FoundationNetworking
 #endif
+#if canImport(Network)
+  import Network
+#endif
 
 private struct StubHttpTransport: HttpTransport {
   var handler: (URLRequest) -> Result<(Data, HTTPURLResponse), Error>
@@ -33,8 +36,225 @@ final class WebSearchTests: XCTestCase {
       WebSearchProvider(identifier: "brave", apiKey: "test-key"),
       .brave(apiKey: "test-key"))
     XCTAssertTrue(WebSearchProvider.allCases.contains(.brave(apiKey: "")))
+    XCTAssertTrue(WebSearchProvider.allCases.contains(.searXNG(baseURL: "")))
+    XCTAssertEqual(WebSearchProvider.searXNG(baseURL: "").identifier, "searxng")
+    XCTAssertEqual(
+      WebSearchProvider(identifier: "searxng", apiKey: "unused"), .searXNG(baseURL: ""))
+    XCTAssertEqual(
+      WebSearchProvider(identifier: "searxng", apiKey: "unused", baseURL: "https://example.org"),
+      .searXNG(baseURL: "https://example.org"))
     XCTAssertNil(WebSearchProvider(identifier: "unknown", apiKey: "test-key"))
   }
+
+  func testSearXNGInstanceURLs() throws {
+    for (base, endpoint) in [
+      (
+        " https://example.org/team%2Fone/searxng/ \n",
+        "https://example.org/team%2Fone/searxng/search"
+      ),
+      ("http://localhost:8080", "http://localhost:8080/search"),
+      ("http://[::1]/", "http://[::1]/search"),
+      ("http://192.168.1.10:8080/", "http://192.168.1.10:8080/search"),
+      ("http://search.local/", "http://search.local/search"),
+    ] {
+      XCTAssertEqual(try SearXNGSearch.searchURL(for: base).absoluteString, endpoint)
+    }
+    for invalid in [
+      "", " \n", "host/instance", "https://", "file:///tmp", "http://example.org", "https://host:0",
+      "https://user:secret@host", "https://host/?key=secret", "https://host/#fragment",
+    ] {
+      let search = SearXNGSearch(
+        baseURL: invalid,
+        httpTransport: StubHttpTransport { _ in
+          XCTFail("Invalid instance must fail before sending a request")
+          return .failure(URLError(.badURL))
+        })
+      var result: Result<[SearchResult], Error>?
+      search.search(query: "private") { result = $0 }
+      guard case .failure(let error) = result else {
+        return XCTFail("Expected failure: \(invalid)")
+      }
+      XCTAssertEqual(error as? SearXNGSearchError, .invalidBaseURL)
+      XCTAssertFalse(error.localizedDescription.contains("secret"))
+    }
+  }
+
+  func testSearXNGFormAndTimeFilters() throws {
+    for filter: WebSearchTimeFilter? in [nil, .day, .week, .month, .year] {
+      let search = SearXNGSearch(
+        baseURL: "http://localhost:8080/team/",
+        httpTransport: StubHttpTransport { request in
+          XCTAssertEqual(request.url?.absoluteString, "http://localhost:8080/team/search")
+          XCTAssertEqual(request.httpMethod, "POST")
+          XCTAssertEqual(
+            request.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded")
+          XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+          XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), "test-agent")
+          XCTAssertEqual(request.timeoutInterval, 9)
+          XCTAssertEqual(
+            String(data: request.httpBody!, encoding: .utf8),
+            "q=C%2B%2B+%26+Swift+%E4%B8%AD%E6%96%87&format=json&pageno=1"
+              + (filter.map { "&time_range=\($0.rawValue)" } ?? ""))
+          return .success(
+            (
+              Data(#"{"results":[],"unresponsive_engines":[]}"#.utf8),
+              HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            ))
+        })
+      var result: Result<[SearchResult], Error>?
+      search.search(
+        query: " C++ & Swift 中文 ",
+        options: .init(timeFilter: filter, timeout: 9, userAgent: "test-agent")
+      ) { result = $0 }
+      XCTAssertEqual(try XCTUnwrap(result).get(), [])
+    }
+  }
+
+  func testSearXNGPaginationDeduplicationAndPartialFailures() throws {
+    let pages = [
+      """
+      {"results":[{"url":"file:///private","title":"Skip"},{"url":"/relative","title":"Skip"},
+        {"url":"https://example.org/a","title":" "},{"url":"https://example.org/a",
+         "title":" First  title ","content":" First  snippet "}],
+       "unresponsive_engines":[["engine","timeout",true],["other",null]]}
+      """,
+      """
+      {"results":[{"url":"https://example.org/a","title":"Duplicate"},
+        {"url":"https://example.org/b","title":"Second"}]}
+      """,
+      #"{"results":[{"url":"https://example.org/b","title":"Duplicate"}]}"#,
+    ]
+    for (limit, pageLimit, expectedPages, count) in [(1, 5, 1, 1), (10, 1, 1, 1), (10, 5, 3, 2)] {
+      var requests = 0
+      let search = SearXNGSearch(
+        baseURL: "https://example.org",
+        httpTransport: StubHttpTransport { request in
+          requests += 1
+          guard requests <= pages.count else {
+            XCTFail("Pagination should stop at a duplicate-only page")
+            return .failure(URLError(.badServerResponse))
+          }
+          XCTAssertTrue(
+            String(decoding: request.httpBody!, as: UTF8.self).contains("pageno=\(requests)"))
+          return .success(
+            (
+              Data(pages[requests - 1].utf8),
+              HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            ))
+        })
+      var result: Result<[SearchResult], Error>?
+      search.search(query: "swift", options: .init(maxResults: limit, pages: pageLimit)) {
+        result = $0
+      }
+      let results = try XCTUnwrap(result).get()
+      XCTAssertEqual(requests, expectedPages)
+      XCTAssertEqual(results.count, count)
+      XCTAssertEqual(results.map(\.rank), Array(1...count))
+      XCTAssertEqual(results.first?.title, "First title")
+      XCTAssertEqual(results.first?.snippet, "First snippet")
+      XCTAssertEqual(results.first?.source, "searxng")
+      XCTAssertEqual(results.first?.displayURL, "example.org")
+      if count == 2 { XCTAssertEqual(results.last?.snippet, "") }
+    }
+  }
+
+  func testSearXNGErrorsAreRedactedAndNotRetried() {
+    for (code, body, expected): (Int, String, SearXNGSearchError) in [
+      (302, "secret", .httpStatus(302)), (403, "secret", .httpStatus(403)),
+      (429, "secret", .httpStatus(429)), (500, "secret", .httpStatus(500)),
+      (200, "<html>secret</html>", .invalidResponse), (200, "{}", .invalidResponse),
+      (200, #"{"results":[],"unresponsive_engines":[["secret","timeout"]]}"#, .unresponsiveEngines),
+      (200, #"{"results":[],"unresponsive_engines":[["secret",null,true]]}"#, .unresponsiveEngines),
+    ] {
+      var requests = 0
+      let search = SearXNGSearch(
+        baseURL: "https://secret.example.org",
+        httpTransport: StubHttpTransport { request in
+          requests += 1
+          return .success(
+            (
+              Data(body.utf8),
+              HTTPURLResponse(
+                url: request.url!, statusCode: code, httpVersion: nil,
+                headerFields: ["Set-Cookie": "secret"])!
+            ))
+        })
+      var result: Result<[SearchResult], Error>?
+      search.search(query: "swift", options: .init(pages: 3)) { result = $0 }
+      guard case .failure(let error) = result else { return XCTFail("Expected failure") }
+      XCTAssertEqual(error as? SearXNGSearchError, expected)
+      XCTAssertFalse(error.localizedDescription.contains("secret"))
+      XCTAssertEqual(requests, 1)
+    }
+  }
+
+  func testSearXNGTransportErrorRemovesPrivateURL() {
+    let search = SearXNGSearch(
+      baseURL: "https://secret.example.org",
+      httpTransport: StubHttpTransport { request in
+        let url = request.url!
+        return .failure(
+          URLError(
+            .cannotConnectToHost,
+            userInfo: [
+              NSURLErrorFailingURLErrorKey: url,
+              "NSErrorFailingURLStringKey": url.absoluteString,  // Deprecated NSURLErrorFailingURLStringErrorKey.
+              NSLocalizedDescriptionKey: "Failed to connect to \(url.absoluteString)",
+            ]))
+      })
+    var result: Result<[SearchResult], Error>?
+    search.search(query: "swift") { result = $0 }
+    guard case .failure(let error as URLError) = result else {
+      return XCTFail("Expected a transport error")
+    }
+    XCTAssertEqual(error.code, .cannotConnectToHost)
+    XCTAssertTrue(error.userInfo.isEmpty)
+    XCTAssertFalse(error.localizedDescription.contains("secret.example.org"))
+  }
+
+  #if canImport(Network)
+    func testSearXNGDefaultSessionRefusesRedirects() throws {
+      let parameters = NWParameters.tcp
+      parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+      let listener = try NWListener(using: parameters)
+      defer { listener.cancel() }
+      let ready = expectation(description: "Loopback server ready")
+      listener.stateUpdateHandler = { state in
+        if case .ready = state { ready.fulfill() }
+      }
+      let received = expectation(description: "Only the original search reaches the server")
+      received.assertForOverFulfill = true
+      listener.newConnectionHandler = { connection in
+        connection.start(queue: .main)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, _ in
+          received.fulfill()
+          let response =
+            "HTTP/1.1 302 Found\r\nLocation: /redirected\r\n"
+            + "Content-Length: 0\r\nConnection: close\r\n\r\n"
+          connection.send(
+            content: Data(response.utf8),
+            completion: .contentProcessed { _ in
+              connection.cancel()
+            })
+        }
+      }
+      listener.start(queue: .main)
+      wait(for: [ready], timeout: 5)
+      let port = try XCTUnwrap(listener.port)
+      let done = expectation(description: "Search returns the original redirect")
+      SearXNGSearch(baseURL: "http://127.0.0.1:\(port.rawValue)").search(query: "swift") { result in
+        if case .failure(let error) = result {
+          XCTAssertEqual(error as? SearXNGSearchError, .httpStatus(302))
+        } else {
+          XCTFail("Expected a redirect error")
+        }
+        done.fulfill()
+      }
+      wait(for: [received, done], timeout: 5)
+    }
+  #endif
 
   func testDuckDuckGoRedirectDecoding() {
     let raw =

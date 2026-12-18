@@ -6,6 +6,7 @@ swift_library(
     module_name = "WebSearch",
     visibility = ["//visibility:public"],
     deps = [
+        "//Libraries/Utils",
         "//Vendors/SwiftSoup",
     ],
 )

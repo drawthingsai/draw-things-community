@@ -14,15 +14,17 @@ public enum WebSearchProvider: CaseIterable, Equatable {
   case kagi(apiKey: String)
   /// Brave Search API.
   case brave(apiKey: String)
+  /// SearXNG instance root. An empty value keeps an unconfigured selection explicit.
+  case searXNG(baseURL: String)
   /// Web search disabled.
   case disabled
 
   public static let allCases: [WebSearchProvider] = [
-    .duckDuckGo, .sogou, .kagi(apiKey: ""), .brave(apiKey: ""), .disabled,
+    .duckDuckGo, .sogou, .kagi(apiKey: ""), .brave(apiKey: ""), .searXNG(baseURL: ""), .disabled,
   ]
 
-  /// Creates a provider from its persisted identifier and API key.
-  public init?(identifier: String, apiKey: String) {
+  /// Creates a provider from its persisted identifier and provider-specific settings.
+  public init?(identifier: String, apiKey: String, baseURL: String = "") {
     switch identifier {
     case "duckduckgo":
       self = .duckDuckGo
@@ -32,6 +34,8 @@ public enum WebSearchProvider: CaseIterable, Equatable {
       self = .kagi(apiKey: apiKey)
     case "brave":
       self = .brave(apiKey: apiKey)
+    case "searxng":
+      self = .searXNG(baseURL: baseURL)
     case "disabled":
       self = .disabled
     default:
@@ -50,6 +54,8 @@ public enum WebSearchProvider: CaseIterable, Equatable {
       return "kagi"
     case .brave:
       return "brave"
+    case .searXNG:
+      return "searxng"
     case .disabled:
       return "disabled"
     }
@@ -242,6 +248,26 @@ public struct BraveSearchOptions: Codable {
     self.safeSearch = safeSearch
     self.maxResults = min(max(1, maxResults), 200)
     self.pages = min(max(1, pages), 10)
+    self.timeout = timeout
+    self.userAgent = userAgent
+  }
+}
+
+/// Options for a SearXNG JSON search.
+public struct SearXNGSearchOptions: Codable {
+  public var timeFilter: WebSearchTimeFilter?
+  public var maxResults: Int
+  public var pages: Int
+  public var timeout: TimeInterval
+  public var userAgent: String
+
+  public init(
+    timeFilter: WebSearchTimeFilter? = nil, maxResults: Int = 10, pages: Int = 1,
+    timeout: TimeInterval = 15, userAgent: String = WebSearchDefaultUserAgent
+  ) {
+    self.timeFilter = timeFilter
+    self.maxResults = max(1, maxResults)
+    self.pages = max(1, pages)
     self.timeout = timeout
     self.userAgent = userAgent
   }
