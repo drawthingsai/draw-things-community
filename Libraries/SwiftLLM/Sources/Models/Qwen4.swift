@@ -348,7 +348,7 @@ private func Qwen4Indexer<FloatType: TensorNumeric>(
   let pooledWrite = RMSNormCmul(
     epsilon: configuration.normEpsilon, axis: [3], name: "\(prefix).k_layernorm")(
       keys.to(.Float32).reduced(.mean, axis: [1]).to(FloatType.dataType)
-        .reshaped(.NHWC(1, newPools, 1, dim)), poolRotary
+        .reshaped(newPools > 0 ? [1, newPools, 1, dim] : [0], format: .NHWC), poolRotary
     ).reshaped([newPools, dim], format: .NHWC).moved(
       to: pooledCache.reshaped(
         [newPools, dim], offset: [firstPool, 0], strides: [dim, 1], format: .NHWC),
