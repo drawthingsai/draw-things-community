@@ -537,7 +537,7 @@ public func GLM5_3Layer<FloatType: TensorNumeric>(
 /// 2 * indexerHeadDim]` (updated in place). Outputs: logits for the last `logitTokenLength`
 /// tokens, then each layer's residual streams when `outputResiduals` is set, then, with
 /// `targetLayers`, the mean streams entering those layers for the last `targetTokenLength` tokens,
-/// concatenated as FP32 `[targetTokenLength, targetLayers.count * hidden]`. With `outputRouting`,
+/// concatenated as BF16 `[targetTokenLength, targetLayers.count * hidden]`. With `outputRouting`,
 /// last come each sparse layer's MoERouting token indices, expert ids and counts (Int32).
 /// `stateCheckpointCount` also keeps the KDA states before each of the last rows. Input order
 /// depends only on the architecture, so one graph serves every chunk.
@@ -563,11 +563,12 @@ public func GLM5_3CausalLM<FloatType: TensorNumeric>(
   var routing = [Model.IO]()
   for layerIndex in 0..<configuration.layers {
     if targetLayers.contains(layerIndex) {
+      // Average the residual streams in FP32, then keep each tap in the drafter's fc precision.
       targets.append(
         residual.reshaped(
           [targetTokenLength, hc, hidden], offset: [tokenLength - targetTokenLength, 0, 0],
           strides: [hc * hidden, hidden, 1]
-        ).reduced(.mean, axis: [1]).reshaped([targetTokenLength, hidden]))
+        ).reduced(.mean, axis: [1]).reshaped([targetTokenLength, hidden]).to(.BFloat16))
     }
     let layerInputs = (0..<(configuration.isLinearAttentionLayer(layerIndex) ? 4 : 3)).map { _ in
       Input()

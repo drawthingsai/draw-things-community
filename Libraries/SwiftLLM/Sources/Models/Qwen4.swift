@@ -255,6 +255,7 @@ private func Qwen4UpdatedStreams(
 public func Qwen4LinearAttention(
   prefix: String, x: Model.IO, convState: Model.IO, recurrentState: Model.IO,
   convStateNext: Model.IO, recurrentStateNext: Model.IO, tokenLength: Int,
+  stateCheckpointCount: Int = 0,
   configuration: Qwen4ModelConfiguration = .qwen4_35BA3B
 ) -> Model.IO {
   let keyHeads = configuration.linearKeyHeads
@@ -266,12 +267,14 @@ public func Qwen4LinearAttention(
   // One GEMM projects each token to [qkv | z | a | b].
   let width = convDim + valueDim + 2 * valueHeads
   let projected = Dense(count: width, noBias: true, name: "\(prefix).in_proj")(x)
-  let conv = CausalConvolution(kernelSize: kernel, silu: true, name: "\(prefix).conv1d")(
-    projected.reshaped([tokenLength, convDim], offset: [0, 0], strides: [width, 1]),
-    previousRows: convState)
+  let conv = CausalConvolution(
+    kernelSize: kernel, silu: true, stateCheckpointCount: stateCheckpointCount,
+    name: "\(prefix).conv1d")(
+      projected.reshaped([tokenLength, convDim], offset: [0, 0], strides: [width, 1]),
+      previousRows: convState)
   // A move writes into an input only through a view of it.
   let convWrite = conv.nextRows.moved(
-    to: convStateNext.reshaped(.NHWC(1, kernel - 1, 1, convDim)))
+    to: convStateNext.reshaped(.NHWC(1, kernel - 1 + stateCheckpointCount, 1, convDim)))
   func split(_ headOffset: Int, heads: Int) -> Model.IO {
     conv.output.reshaped(
       [1, tokenLength, heads, headDim], offset: [0, 0, headOffset, 0],
@@ -288,14 +291,15 @@ public func Qwen4LinearAttention(
     [1, tokenLength, valueHeads], offset: [0, 0, convDim + valueDim + valueHeads],
     strides: [tokenLength * width, width, 1])
   let recurrent = GatedDelta(
-    logDecay: true, queryKeyL2Norm: true,
+    logDecay: true, stateCheckpointCount: stateCheckpointCount, queryKeyL2Norm: true,
     queryScale: 1 / Float(headDim).squareRoot(), sigmoidBeta: true, softplusGate: true,
     name: "\(prefix).gated_delta")(
       queries: split(0, heads: keyHeads), keys: split(keyHeads, heads: keyHeads),
       values: split(2 * keyHeads, heads: valueHeads), gate: a, beta: beta,
       state: recurrentState, gateBias: dtBias, gateScale: decayScale)
   let stateWrite = recurrent.state.moved(
-    to: recurrentStateNext.reshaped(.NHWC(1, valueHeads, headDim, headDim)))
+    to: recurrentStateNext.reshaped(
+      .NHWC(1, (stateCheckpointCount + 1) * valueHeads, headDim, headDim)))
   // The reference gated norm normalizes in FP32 and gates with sigmoid (output_gate_type).
   let gated = RMSNormGated(
     epsilon: configuration.normEpsilon, axis: [2], sigmoid: true, name: "\(prefix).norm")(
@@ -540,6 +544,7 @@ public func Qwen4MoE(
 public func Qwen4PLE<FloatType: TensorNumeric>(
   _ dataType: FloatType.Type, prefix: String, streams: Model.IO, embeddings: Model.IO,
   convState: Model.IO, convStateNext: Model.IO, tokenLength: Int,
+  stateCheckpointCount: Int = 0,
   configuration: Qwen4ModelConfiguration = .qwen4_35BA3B
 ) -> Model.IO {
   let hc = configuration.hcCount
@@ -561,11 +566,14 @@ public func Qwen4PLE<FloatType: TensorNumeric>(
   let normalized = Qwen4GroupedRMSNorm(
     name: "\(prefix).norm_conv", x: gated, groups: hc, configuration: configuration)
   let taps = configuration.pleConvTaps
-  let conv = CausalConvolution(kernelSize: taps, silu: true, name: "\(prefix).conv1d")(
-    normalized.to(FloatType.dataType).reshaped([tokenLength, configuration.hcHiddenSize]),
-    previousRows: convState)
+  let conv = CausalConvolution(
+    kernelSize: taps, silu: true, stateCheckpointCount: stateCheckpointCount,
+    name: "\(prefix).conv1d")(
+      normalized.to(FloatType.dataType).reshaped([tokenLength, configuration.hcHiddenSize]),
+      previousRows: convState)
   let convWrite = conv.nextRows.moved(
-    to: convStateNext.reshaped(.NHWC(1, taps - 1, 1, configuration.hcHiddenSize)))
+    to: convStateNext.reshaped(
+      .NHWC(1, taps - 1 + stateCheckpointCount, 1, configuration.hcHiddenSize)))
   let out = gated + conv.output.to(.Float32).reshaped([tokenLength, hc, hidden])
   out.add(dependencies: [convWrite])
   return out
@@ -588,13 +596,21 @@ public func Qwen4PLE<FloatType: TensorNumeric>(
 /// key-value head's `[key | value]` cache, the indexer cache and the pooled cache
 /// (Qwen4Attention). Outputs: logits for the last `logitTokenLength` tokens, then each layer's
 /// FP32 streams `[T, hc * hidden]` when `outputResiduals` is set.
+/// With DFlash2, concatenate the last `draftFeatureLength` mixed inputs from the five capture
+/// layers in `FloatType`. Multi-row verification keeps recurrent and convolution states per row.
 public func Qwen4CausalLM<FloatType: TensorNumeric>(
   _ dataType: FloatType.Type, tokenLength: Int, cachedTokenLength: Int = 0,
   logitTokenLength: Int = 1, layers: Int? = nil, outputResiduals: Bool = false,
+  draftFeatureLength: Int = 0,
   configuration: Qwen4ModelConfiguration = .qwen4_35BA3B
 ) -> Model {
   precondition(logitTokenLength >= 1 && logitTokenLength <= tokenLength)
+  precondition((0...tokenLength).contains(draftFeatureLength))
+  let checkpoints = draftFeatureLength > 0 ? logitTokenLength - 1 : 0
   let layers = layers ?? configuration.layers
+  let taps = draftFeatureLength > 0 ? Qwen4DFlash2Configuration.qwen4_35BA3B.targetLayers : []
+  precondition(taps.allSatisfy { $0 < layers })
+  var features = [Model.IO]()
   precondition(layers >= 1 && layers <= configuration.layers)
   let hc = configuration.hcCount
   let hidden = configuration.hiddenSize
@@ -659,7 +675,7 @@ public func Qwen4CausalLM<FloatType: TensorNumeric>(
         + Qwen4PLE(
           dataType, prefix: "\(prefix).ple", streams: streams.reshaped([tokenLength, hc, hidden]),
           embeddings: ngram, convState: layerInputs[0], convStateNext: layerInputs[1],
-          tokenLength: tokenLength, configuration: configuration
+          tokenLength: tokenLength, stateCheckpointCount: checkpoints, configuration: configuration
         ).reshaped([tokenLength, hc * hidden])
       layerInputs.removeFirst(2)
     }
@@ -670,12 +686,20 @@ public func Qwen4CausalLM<FloatType: TensorNumeric>(
       streams = updatedStreams
     }
     let x = attentionResidual.input
+    if taps.contains(layerIndex) {
+      // Qwen4 drafts from the learned mix read by the next layer's attention.
+      features.append(
+        x.reshaped(
+          [draftFeatureLength, hidden], offset: [tokenLength - draftFeatureLength, 0],
+          strides: [hidden, 1]))
+    }
     let attention: Model.IO
     if configuration.isLinearAttentionLayer(layerIndex) {
       attention = Qwen4LinearAttention(
         prefix: "\(prefix).linear_attn", x: x, convState: layerInputs[0],
         recurrentState: layerInputs[1], convStateNext: layerInputs[2],
-        recurrentStateNext: layerInputs[3], tokenLength: tokenLength, configuration: configuration)
+        recurrentStateNext: layerInputs[3], tokenLength: tokenLength,
+        stateCheckpointCount: checkpoints, configuration: configuration)
     } else {
       attention = Qwen4Attention(
         dataType, prefix: "\(prefix).self_attn", x: x, rotary: rotary,
@@ -711,6 +735,11 @@ public func Qwen4CausalLM<FloatType: TensorNumeric>(
     hasWriteGate: false, outputDataType: FloatType.dataType, configuration: configuration)
   let logits = Dense(count: configuration.vocabularySize, noBias: true, name: "lm_head")(
     mixer.input)
+  if !features.isEmpty {
+    let concat = Concat(axis: 1)
+    concat.flags = [.disableOpt]
+    residuals.append(concat(features))
+  }
   return Model(inputs, [logits] + residuals)
 }
 

@@ -97,7 +97,7 @@ private func GLM5_3DFlash2Convolution(
 /// base, so the view's start is part of the graph. The layers run in BF16, as trained: the residual
 /// stream reaches millions, past FP16. The two-tap convolutions run in FP32; the embedding, head,
 /// rotary, attention and caches in `FloatType`, the target's.
-/// Inputs: target rows [mainRows, targets * hidden] (FP32; committed rows first, then any the mask
+/// Inputs: target rows [mainRows, targets * hidden] (BF16; committed rows first, then any the mask
 /// closes), their rotary [mainRows, head dim], the block tokens [blockSize] ([anchor, mask...]),
 /// their rotary [blockSize, head dim], the additive attention mask [1, 1, blockSize, view rows] (a
 /// column per view row), then each layer's key cache and value cache [at least historyOffset + view
@@ -130,7 +130,7 @@ public func GLM5_3DFlash2<FloatType: TensorNumeric>(
   let keyHistories = (0..<draft.layers).map { _ in Input() }
   let valueHistories = (0..<draft.layers).map { _ in Input() }
   let mainX = RMSNorm(epsilon: epsilon, axis: [1], name: "hidden_norm")(
-    Dense(count: hidden, noBias: true, name: "fc")(mainHidden.to(.BFloat16)))
+    Dense(count: hidden, noBias: true, name: "fc")(mainHidden))
   var out = Embedding(
     dataType, vocabularySize: configuration.vocabularySize, embeddingSize: hidden,
     name: "embed_tokens")(tokens).to(.BFloat16)
