@@ -631,6 +631,9 @@ if FileManager.default.fileExists(atPath: localCodePath) {
       exclude: ["Base/Transports/NetworkTransport.swift"]
     ),
     .target(
+      name: "MCPClient", dependencies: ["MCP"], path: "Libraries/MCPClient/Sources"
+    ),
+    .target(
       name: "PrivacyPassClient",
       dependencies: [
         .product(name: "Crypto", package: "swift-crypto"),
