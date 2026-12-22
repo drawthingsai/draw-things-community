@@ -620,6 +620,16 @@ if FileManager.default.fileExists(atPath: localCodePath) {
     .package(name: "SwiftMath", path: "Vendors/SwiftMath"),
   ]
   package.targets += [
+    .target(name: "EventSource", path: "Vendors/EventSource/Sources"),
+    .target(
+      name: "MCP",
+      dependencies: [
+        "EventSource",
+        .product(name: "Logging", package: "swift-log"),
+      ],
+      path: "Vendors/MCP/Sources",
+      exclude: ["Base/Transports/NetworkTransport.swift"]
+    ),
     .target(
       name: "PrivacyPassClient",
       dependencies: [
