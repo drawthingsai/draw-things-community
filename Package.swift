@@ -893,7 +893,10 @@ if FileManager.default.fileExists(atPath: localCodePath) {
       name: "DeviceLink",
       dependencies: [
         "DataChannel",
+        .product(name: "NIOCore", package: "swift-nio"),
+        .product(name: "NIOPosix", package: "swift-nio"),
         .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+        .product(name: "GRPC", package: "grpc-swift"),
       ],
       path: "Libraries/DeviceLink",
       exclude: ["BUILD", "Protos", "Tests"],
