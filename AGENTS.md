@@ -125,6 +125,9 @@
 ## Commit Messages for Squash Merges
 - A squash-merged PR's message describes the final state of the change. Do not concatenate the per-iteration commit messages, which describe states that no longer exist (debug rows added then removed, values changed later).
 
+## Swift Initializers
+- Avoid initializers that give every parameter a default. Prefer explicit arguments for dependencies and configuration, including `nil` or `[:]` when appropriate.
+
 ## Swift Error Style
 - Do not introduce new `NSError` values in Swift-first code paths.
 - Prefer dedicated `enum Error` / `LocalizedError` types, including small file-local enums for one-off errors.
