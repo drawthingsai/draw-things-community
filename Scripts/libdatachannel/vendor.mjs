@@ -1,8 +1,8 @@
 // Keeps Vendors/libdatachannel in step with upstream; Vendors/libdatachannel/UPSTREAM.md has the pins.
 //
 //   node Scripts/libdatachannel/vendor.mjs watch [--report FILE]
-//     Reports upstream releases, advisories and fixes that reviewed.json doesn't cover yet, and
-//     exits 1 if there are any.
+//     Reports security issues in the pinned versions that reviewed.json doesn't cover yet, and exits
+//     1 if there are any. New releases alone aren't reported.
 //   node Scripts/libdatachannel/vendor.mjs verify
 //     Checks that the vendored code is upstream's at the pinned commits plus patches/.
 //   node Scripts/libdatachannel/vendor.mjs update --libdatachannel vX.Y.Z [--mbedtls 3.6.N]
@@ -19,7 +19,7 @@ import reviewedItems from "./reviewed.json" with { type: "json" };
 
 const VENDOR = resolve(dirname(fileURLToPath(import.meta.url)), "../../Vendors/libdatachannel");
 
-// What's copied from each upstream, and the repository the watch checks for fixes to our patches.
+// What's copied from each upstream, and the repository whose advisories the watch checks.
 export const COMPONENTS = {
   libdatachannel: { dirs: ["src", "include"], license: "LICENSE", watch: "paullouisageneau/libdatachannel" },
   libjuice: { dirs: ["src", "include"], license: "LICENSE", watch: "paullouisageneau/libjuice" },
@@ -34,8 +34,13 @@ export const LOCAL = [
   "BUILD.bazel", "Config", "UPSTREAM.md", "patches",
   "libdatachannel/include/module.modulemap", "usrsctp/SwiftPM", "mbedtls/SwiftPM",
 ];
-const MBEDTLS_3_6_SUPPORT_ENDS = Date.UTC(2027, 2, 31);
 const MBEDTLS_ADVISORIES = "https://mbed-tls.readthedocs.io/en/latest/security-advisories/";
+// Commit titles that suggest a memory-safety or security fix. These projects rarely publish advisories.
+const SECURITY_FIX = new RegExp("\\bCVE-|security|vulnerab|overflow|over-?read|out[- ]of[- ]bounds|\\bOOB\\b"
+  + "|use[- ]after[- ]free|\\bUAF\\b|double[- ]free|uninitiali[sz]ed|bounds check|length check|size check"
+  + "|memory corruption|heap corruption|infinite loop|auth\\w* bypass", "i");
+// Parts of libdatachannel this build leaves out, or doesn't use (OpenSSL, GnuTLS, libnice, Windows).
+const NOT_BUILT = /websocket|\bws\b|rtp|rtcp|rtx|\btracks?\b|h26[45]|\bav1|\bvp[89]|packetiz|openssl|gnutls|libnice|nice|windows|example/i;
 const MOZILLA_BUG_QUERIES = [
   // Firefox tags usrsctp security bugs, though not all of them.
   "status_whiteboard=%5Busrsctp-sec%5D&status_whiteboard_type=substring",
@@ -81,13 +86,38 @@ export function patchStatus(patchFile, directory) {
   return dryRun(false) ? "applies" : "neither";
 }
 
+/** Applies a patch to `directory`, without the .orig backups macOS's patch leaves for offset hunks. */
+export function applyPatch(patchFile, directory) {
+  execFileSync("patch", ["-p1", "-s", "-f", "-F", "0", "-d", directory, "-i", patchFile], { stdio: "ignore" });
+  for (const path of patchedFiles(readFileSync(patchFile, "utf8"))) {
+    rmSync(join(directory, `${path}.orig`), { force: true });
+  }
+}
+
 /**
- * What upstream has that `reviewed` doesn't cover: releases newer than the pins, advisories, Firefox's
- * usrsctp fixes and Mozilla's SCTP security bugs, and upstream fixes for our own patches. A source
- * that can't be checked is a finding too.
+ * Whether an Mbed TLS advisory page may affect `version` (3.6.N). Only a page that clearly says it
+ * doesn't is ruled out; one that's unclear counts as affecting it.
+ */
+export function advisoryAffects(page, version) {
+  const patch = Number(version.split(".")[2]);
+  const row = (label) => (page.match(new RegExp(`<strong>${label}</strong></p></t[dh]>\\s*<td>(.*?)</td>`, "is"))?.[1] ?? "")
+    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const newest = (text, pattern) => Math.max(...[...text.matchAll(pattern)].map((match) => Number(match[1])));
+  const notAffected = row("Not affected");
+  const fixedIn = newest(notAffected, /\b3\.6\.(\d+) and later/gi);
+  if (Number.isFinite(fixedIn)) return patch < fixedIn;
+  if (/\bMbed TLS 4\.\d+(\.\d+)? and earlier/i.test(notAffected)) return false;
+  const lastAffected = newest(row("Affects"), /\b(?:to|through)(?: and including)? 3\.6\.(\d+)/gi);
+  return !Number.isFinite(lastAffected) || patch <= lastAffected;
+}
+
+/**
+ * Security issues in the pinned versions that `reviewed` doesn't cover: advisories, likely security
+ * fixes committed upstream since the pins, and Mozilla's SCTP security bugs. The versions are locked,
+ * so a new release alone isn't a finding. A source that can't be checked is.
  */
 export async function watch({ upstream, reviewed, sources, now = Date.now() }) {
-  const { github, getJSON, getText, ownPatchStatus } = sources;
+  const { github, getJSON, getText } = sources;
   const { pins } = upstream;
   const findings = [];
   const check = async (what, run) => {
@@ -98,36 +128,31 @@ export async function watch({ upstream, reviewed, sources, now = Date.now() }) {
     }
   };
 
-  await check("libdatachannel's releases", async () => {
-    const tag = (await github("/repos/paullouisageneau/libdatachannel/releases/latest")).tag_name;
-    return tag === pins.libdatachannel.version ? [] : [
-      `libdatachannel ${tag} is out; the vendored code is ${pins.libdatachannel.version}. `
-        + `See https://github.com/paullouisageneau/libdatachannel/releases/tag/${tag}`,
-    ];
-  });
-  await check("libjuice's releases", async () => {
-    const tag = (await github("/repos/paullouisageneau/libjuice/releases/latest")).tag_name;
-    return tag.replace(/^v/, "") === pins.libjuice.version ? [] : [
-      `libjuice ${tag} is out; libdatachannel pins ${pins.libjuice.version}. Check its fixes: `
-        + `https://github.com/paullouisageneau/libjuice/releases/tag/${tag}`,
-    ];
-  });
-  await check("Mbed TLS's releases", async () => {
-    const releases = await github("/repos/Mbed-TLS/mbedtls/releases?per_page=50");
-    const patches = releases.map((release) => release.tag_name.match(/^mbedtls-3\.6\.(\d+)$/)?.[1])
-      .filter(Boolean).map(Number);
-    if (!patches.length) throw new Error("no 3.6 release in the list");
-    const newest = Math.max(...patches);
-    const findings = newest > Number(pins.mbedtls.version.split(".")[2]) ? [
-      `Mbed TLS 3.6.${newest} is out; the vendored code is ${pins.mbedtls.version}. `
-        + `See https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.${newest}`,
-    ] : [];
-    if (now > MBEDTLS_3_6_SUPPORT_ENDS - 120 * 24 * 60 * 60 * 1000) {
-      findings.push("Mbed TLS 3.6 support ends on 2027-03-31: move to Mbed TLS 4 with a libdatachannel "
-        + "release that supports it.");
-    }
-    return findings;
-  });
+  for (const [name, repo, pin] of [
+    ["libdatachannel", COMPONENTS.libdatachannel.watch, pins.libdatachannel.commit],
+    ["libjuice", COMPONENTS.libjuice.watch, pins.libjuice.commit],
+    ["libdatachannel's usrsctp fork", new URL(pins.usrsctp.url).pathname.slice(1), pins.usrsctp.commit],
+    ["usrsctp", COMPONENTS.usrsctp.watch, upstream.usrsctpBase],
+  ]) {
+    await check(`${name}'s new commits`, async () => {
+      const findings = [];
+      for (let page = 1; ; page++) {
+        const { commits, total_commits: total } = await github(`/repos/${repo}/compare/${pin}...HEAD?per_page=100&page=${page}`);
+        if (!Array.isArray(commits)) throw new Error("the comparison has no commit list");
+        for (const { sha, commit, parents } of commits) {
+          const title = commit.message.split("\n")[0];
+          if (parents.length > 1 || !SECURITY_FIX.test(title) || sha in reviewed.commits) continue;
+          if (name === "libdatachannel" && NOT_BUILT.test(title)) continue;
+          findings.push(`Possible security fix in ${name}: ${title} (https://github.com/${repo}/commit/${sha})`);
+        }
+        if (!commits.length || page * 100 >= total) return findings;
+      }
+    });
+  }
+  await check("Mbed TLS's support", async () => (
+    now >= Date.parse(reviewed.mbedtls36SupportEnd.remindFrom)
+      ? ["Mbed TLS 3.6 gets no security fixes after 2027-03-28: move to Mbed TLS 4."] : []
+  ));
   await check("Mbed TLS's advisories", async () => {
     const page = await getText(MBEDTLS_ADVISORIES);
     const advisories = new Map();
@@ -135,15 +160,11 @@ export async function watch({ upstream, reviewed, sources, now = Date.now() }) {
       advisories.set(slug, month);
     }
     if (!advisories.size) throw new Error("no advisories on the page");
-    return [...advisories].filter(([, month]) => month > reviewed.mbedtlsAdvisoriesThrough)
-      .map(([slug]) => `New Mbed TLS advisory: ${MBEDTLS_ADVISORIES}${slug}/`);
-  });
-  await check("Firefox's usrsctp patches", async () => {
-    const files = await github("/repos/mozilla-firefox/firefox/contents/netwerk/sctp/src?ref=main");
-    if (!Array.isArray(files) || !files.length) throw new Error("netwerk/sctp/src is empty or gone");
-    return files.map((file) => file.name).filter((name) => name.endsWith(".patch"))
-      .filter((name) => !(name in reviewed.firefoxSctpPatches))
-      .map((name) => `New Firefox usrsctp patch: https://github.com/mozilla-firefox/firefox/blob/main/netwerk/sctp/src/${name}`);
+    const unreviewed = [...advisories].filter(([slug, month]) => month > reviewed.mbedtlsAdvisoriesThrough
+      && !(slug in reviewed.advisories)).map(([slug]) => `${MBEDTLS_ADVISORIES}${slug}/`);
+    const pages = await Promise.all(unreviewed.map((url) => getText(url)));
+    return unreviewed.filter((_, index) => advisoryAffects(pages[index], pins.mbedtls.version))
+      .map((url) => `Mbed TLS advisory that may affect ${pins.mbedtls.version}: ${url}`);
   });
   await check("Mozilla's SCTP security bugs", async () => {
     const bugs = new Map();
@@ -179,48 +200,21 @@ export async function watch({ upstream, reviewed, sources, now = Date.now() }) {
     }
     return findings;
   });
-  for (const name of upstream.patches) {
-    await check(`whether upstream fixed patches/${name}`, async () => {
-      const { status, repo } = await ownPatchStatus(name);
-      if (status === "present") return [`${repo} now has the fix in patches/${name}; drop the patch at the next update.`];
-      if (status === "neither") return [`patches/${name} no longer applies to ${repo}'s latest code; port it at the next update.`];
-      return [];
-    });
-  }
   return findings;
 }
 
-/** Fetches the files a patch changes from upstream's default branch and checks the patch against them. */
-async function upstreamPatchStatus(name, github) {
-  const patchFile = join(VENDOR, "patches", name);
-  const work = mkdtempSync(join(tmpdir(), "libdatachannel-watch-"));
-  try {
-    const repos = new Set();
-    for (const path of patchedFiles(readFileSync(patchFile, "utf8"))) {
-      const [component, ...rest] = path.split("/");
-      const repo = COMPONENTS[component].watch;
-      repos.add(repo);
-      mkdirSync(dirname(join(work, path)), { recursive: true });
-      writeFileSync(join(work, path), await github(`/repos/${repo}/contents/${rest.join("/")}`, { raw: true }));
-    }
-    return { status: patchStatus(patchFile, work), repo: [...repos].join(" and ") };
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-}
-
 const liveSources = {
-  async github(path, { raw = false } = {}) {
+  async github(path) {
     const token = process.env.GITHUB_TOKEN;
     const response = await fetch(`https://api.github.com${path}`, {
       headers: {
-        accept: raw ? "application/vnd.github.raw" : "application/vnd.github+json",
+        accept: "application/vnd.github+json",
         "user-agent": "draw-things-libdatachannel-watch",
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
     });
     if (!response.ok) throw new Error(`GitHub ${path}: HTTP ${response.status}`);
-    return raw ? response.text() : response.json();
+    return response.json();
   },
   async getJSON(url, body) {
     const response = await fetch(url, body
@@ -234,13 +228,12 @@ const liveSources = {
     if (!response.ok) throw new Error(`${new URL(url).host}: HTTP ${response.status}`);
     return response.text();
   },
-  ownPatchStatus: (name) => upstreamPatchStatus(name, liveSources.github),
 };
 
 export function formatReport(findings) {
-  if (!findings.length) return "Nothing new upstream for Vendors/libdatachannel.\n";
+  if (!findings.length) return "No unreviewed security issues in Vendors/libdatachannel.\n";
   return [
-    "# libdatachannel upstream needs attention", "",
+    "# libdatachannel security issues to review", "",
     ...findings.map((finding) => `- ${finding}`), "",
     "For each item, update the vendored code (`node Scripts/libdatachannel/vendor.mjs update`), add a patch "
       + "to `Vendors/libdatachannel/patches`, or record why no action is needed in "
@@ -295,8 +288,6 @@ export function compareTrees(expected, actual, local = []) {
   return differences.sort();
 }
 
-const APPLY = ["-p1", "-s", "-f", "-F", "0"];
-
 /** Differences between Vendors/libdatachannel and upstream at the pins plus patches/. */
 export function verify(upstream, vendor = VENDOR, checkout = gitCheckout) {
   const work = mkdtempSync(join(tmpdir(), "libdatachannel-verify-"));
@@ -304,7 +295,7 @@ export function verify(upstream, vendor = VENDOR, checkout = gitCheckout) {
     const expected = join(work, "expected");
     assemble(upstream.pins, expected, work, checkout);
     for (const name of upstream.patches) {
-      execFileSync("patch", [...APPLY, "-d", expected, "-i", join(vendor, "patches", name)], { stdio: "ignore" });
+      applyPatch(join(vendor, "patches", name), expected);
     }
     return compareTrees(expected, vendor, LOCAL);
   } finally {
@@ -357,7 +348,7 @@ export function update(upstream, releases, vendor = VENDOR) {
       } else if (status === "neither") {
         throw new Error(`patches/${name} doesn't apply to the new code; port it by hand.`);
       } else {
-        execFileSync("patch", [...APPLY, "-d", expected, "-i", patchFile], { stdio: "ignore" });
+        applyPatch(patchFile, expected);
       }
     }
 

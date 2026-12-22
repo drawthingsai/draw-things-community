@@ -1,10 +1,5 @@
 {
   "about": "What the libdatachannel upstream watch (Scripts/libdatachannel/vendor.mjs watch) has already reviewed, with the decision for each. The watch reports anything else it finds until a reviewed change adds it here.",
-  "firefoxSctpPatches": {
-    "flush-before-process-init.patch": "Carried as patches/usrsctp-flush-before-process-init.patch.",
-    "interleaving-supported-define.patch": "Defines SCTP_INTERLEAVING_SUPPORTED in usrsctp.h for Firefox's build. Not a fix.",
-    "tsn-gap-check.patch": "Carried as patches/usrsctp-tsn-gap-check.patch."
-  },
   "mozillaBugs": {
     "792068": "Fixed in sctplab/usrsctp before its 2025-03-31 base, or in Firefox's own code.",
     "834395": "Fixed in sctplab/usrsctp before its 2025-03-31 base, or in Firefox's own code.",
@@ -38,7 +33,14 @@
     "2045848": "In Firefox's DataChannel teardown, which re-initialized usrsctp while it was still running. libdatachannel's Cleanup() waits for usrsctp_finish() under its init lock."
   },
   "advisories": {
-    "OSV-2021-343": "A use-after-free in sctp_sorecvmsg that OSV matches to the sctplab base. Its recorded fix, fd070e05, only adds MinGW includes, so the match is likely a bisection artifact, and the OSS-Fuzz report isn't public. Reachable only after DTLS authentication."
+    "OSV-2021-343": "A use-after-free in sctp_sorecvmsg that OSV matches to the sctplab base. Its recorded fix, fd070e05, only adds MinGW includes, so the match is likely a bisection artifact, and the OSS-Fuzz report isn't public. Reachable only after DTLS authentication.",
+    "mbedtls-security-advisory-2026-11-aes-rom-tables": "Needs MBEDTLS_AES_ROM_TABLES, which this build leaves off, and code run from flash.",
+    "mbedtls-security-advisory-2026-11-crl-name-matching": "Certificate revocation lists aren't used: the peer's certificate is checked against the fingerprint in its description."
   },
-  "mbedtlsAdvisoriesThrough": "2026-07"
+  "commits": {},
+  "mbedtlsAdvisoriesThrough": "2026-07",
+  "mbedtls36SupportEnd": {
+    "remindFrom": "2027-02-01",
+    "why": "3.6.8 has every fix from the 2026-11 advisories that applies to 3.6, and 3.6 gets fixes until 2027-03-28. libdatachannel v0.25.0 builds with Mbed TLS 4, so the move to 4.1 LTS is a change of its own."
+  }
 }
