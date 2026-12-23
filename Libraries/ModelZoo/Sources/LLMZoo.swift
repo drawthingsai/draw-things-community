@@ -128,6 +128,15 @@ public struct LLMZoo: DownloadZoo {
       name: "DeepSeek 4.1 Flash 1214 (3-bit S)", file: "deepseek_4.1_flash_1214_i3x.ckpt",
       engram: "deepseek_4.1_flash_1214_i2x.engram",
       draftFile: "deepseek_4.1_flash_1214_dspark_i4x.ckpt",
+      version: .deepseek_4_1_flash, minor: ._1214, deprecated: true,
+      huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      note:
+        "One of the most capable open-weight models, with image understanding and strong coding skills. Updated December 14, 2026, with improved autonomy and faster parallel tool calling."
+    ),
+    Specification(
+      name: "DeepSeek 4.1 Flash 1214 (4-bit S)", file: "deepseek_4.1_flash_1214_i4x.ckpt",
+      engram: "deepseek_4.1_flash_1214_i2x.engram",
+      draftFile: "deepseek_4.1_flash_1214_dspark_i4x.ckpt",
       version: .deepseek_4_1_flash, minor: ._1214,
       huggingFaceLink: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
       note:

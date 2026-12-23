@@ -4,11 +4,13 @@ import XCTest
 final class ModelZooTests: XCTestCase {
   func testLLMDeepSeek41FlashCatalog() throws {
     let engram = "deepseek_4.1_flash_1214_i2x.engram"
-    for suffix in ["i2x", "i3x"] {
-      let file = "deepseek_4.1_flash_1214_\(suffix).ckpt"
+    for bits in [2, 3, 4] {
+      let file = "deepseek_4.1_flash_1214_i\(bits)x.ckpt"
       let specification = try XCTUnwrap(LLMZoo.specificationForModel(file))
+      XCTAssertEqual(specification.name, "DeepSeek 4.1 Flash 1214 (\(bits)-bit S)")
       XCTAssertEqual(specification.version, .deepseek_4_1_flash)
       XCTAssertEqual(specification.minor, ._1214)
+      XCTAssertEqual(specification.huggingFaceLink, "deepseek-ai/DeepSeek-V4.1-Flash-1214")
       XCTAssertEqual(
         try JSONDecoder().decode(
           LLMZoo.Specification.self, from: JSONEncoder().encode(specification)),
@@ -16,7 +18,9 @@ final class ModelZooTests: XCTestCase {
       XCTAssertEqual(specification.requiredFiles, [file, engram])
       XCTAssertEqual(
         specification.files, [file, engram, "deepseek_4.1_flash_1214_dspark_i4x.ckpt"])
-      XCTAssertFalse(LLMZoo.isModelDeprecated(file))
+      XCTAssertEqual(LLMZoo.isModelDeprecated(file), bits == 3, file)
+    }
+    for suffix in ["i2x", "i3x"] {
       let previous = try XCTUnwrap(
         LLMZoo.specificationForModel("deepseek_4.1_flash_1017_\(suffix).ckpt"))
       XCTAssertEqual(previous.minor, ._1017)
