@@ -148,9 +148,11 @@ swift_test(
     name = "ProxyServerTests",
     srcs = [
         "ProxyServer/Tests/JWTPayloadTests.swift",
+        "ProxyServer/Tests/TaskPriorityTests.swift",
     ],
     deps = [
         ":ProxyServer",
+        "@SwiftLog//:Logging",
     ],
 )
 

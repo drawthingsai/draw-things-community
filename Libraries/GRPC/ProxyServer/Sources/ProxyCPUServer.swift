@@ -1307,9 +1307,8 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
         return
       }
       let throttlePolicies = await controlConfigs.throttlePolicy
-      let priority = taskPriority(
-        from: payload.userClass, payload: payload,
-        throttlePolicies: throttlePolicies)
+      let priority = Self.taskPriority(
+        for: payload, throttlePolicies: throttlePolicies, logger: logger)
       // Enqueue task.
       let responseWriter = WorkTaskResponseWriter(context: context)
       let heartbeat = Task {
@@ -1320,7 +1319,8 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
         }
       }
       let task = WorkTask(
-        priority: priority, request: request, context: context, responseWriter: responseWriter, promise: promise,
+        priority: priority, request: request, context: context, responseWriter: responseWriter,
+        promise: promise,
         heartbeat: heartbeat, creationTimestamp: Date(), model: model, payload: payload)
       await taskQueue.addTask(task)
       if let worker = await taskQueue.nextWorker() {
@@ -1352,24 +1352,32 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
     return promise.futureResult
   }
 
-  func taskPriority(
-    from userClass: UserClass?, payload: JWTPayload, throttlePolicies: [String: Int]
-  )
-    -> ProxyTaskPriority
-  {
+  static func taskPriority(
+    for payload: JWTPayload, throttlePolicies: [String: Int], logger: Logger
+  ) -> ProxyTaskPriority {
     if payload.consumableType == .boost || payload.consumableType == .payg
       || payload.consumableType == .paygFree
     {
       return .real
     }
 
-    // Check if user has exceeded 24-hour limit
+    // Community goes straight from low to background, independently of the Plus thresholds.
+    if payload.userClass == .community,
+      let limit = throttlePolicies["daily_soft_limit_community"]
+    {
+      if let dayStat = payload.stats["24_hour"], dayStat >= limit {
+        logger.info("downgrade community to background")
+        return .background
+      }
+      return .low
+    }
+
     if let dayStat = payload.stats["24_hour"],
       let daySoftLimitLow = throttlePolicies["daily_soft_limit_low"],
       let daySoftLimitHigh = throttlePolicies["daily_soft_limit_high"],
       dayStat >= daySoftLimitLow
     {
-      if userClass == .plus {
+      if payload.userClass == .plus {
         if dayStat >= daySoftLimitHigh {
           logger.info("downgrade dt plus to background")
           return .background
@@ -1381,7 +1389,7 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
       }
     }
 
-    switch userClass {
+    switch payload.userClass {
     case .plus:
       return .high
     case .community:
@@ -1514,6 +1522,22 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
 }
 
 public class ProxyCPUServer {
+  static let defaultThrottlePolicy = [
+    "15_min": 300, "10_min": 200, "5_min": 100, "1_hour": 1000, "1_min": 30,
+    "24_hour_plus": 5000, "24_hour": 1000,
+    "daily_soft_limit_community": 100,
+    "daily_soft_limit_low": 500, "daily_soft_limit_high": 750,
+    "high_free_worker_threshold": 8, "community_free_worker_threshold": 0,
+    "throttle_queue_timeout_seconds": 3600,
+    "task_loop_breakout_seconds": 30,
+    "worker_echo_rejoin_window_seconds": 1800,
+    "worker_echo_rejoin_limit": 100,
+    "24_hour_from_bridge_plus": 500, "24_hour_from_bridge": 100,
+    "24_hour_payg": 50000,
+    "15_min_payg": 3000, "10_min_payg": 2000, "5_min_payg": 1000,
+    "1_hour_payg": 10000, "1_min_payg": 300,
+  ]
+
   private let workers: [Worker]
   private let logger = Logger(label: "com.draw-things.image-generation-proxy-service")
   private var controlConfigs: ControlConfigs
@@ -1524,21 +1548,8 @@ public class ProxyCPUServer {
   ) {
     self.workers = workers
     self.controlConfigs = ControlConfigs(
-      throttlePolicy: [
-        "15_min": 300, "10_min": 200, "5_min": 100, "1_hour": 1000, "1_min": 30,
-        "24_hour_plus": 5000, "24_hour": 1000, "daily_soft_limit_low": 500,
-        "daily_soft_limit_high": 750, "high_free_worker_threshold": 8,
-        "community_free_worker_threshold": 0,
-        "throttle_queue_timeout_seconds": 3600,
-        "task_loop_breakout_seconds": 30,
-        "worker_echo_rejoin_window_seconds": 1800,
-        "worker_echo_rejoin_limit": 100,
-        "24_hour_from_bridge_plus": 500, "24_hour_from_bridge": 100,
-        "24_hour_payg": 50000,
-        "15_min_payg": 3000, "10_min_payg": 2000, "5_min_payg": 1000,
-        "1_hour_payg": 10000, "1_min_payg": 300,
-      ], publicKeyPEM: publicKeyPEM, logger: logger, modelListPath: modelListPath,
-      nonceSizeLimit: nonceSizeLimit)
+      throttlePolicy: Self.defaultThrottlePolicy, publicKeyPEM: publicKeyPEM, logger: logger,
+      modelListPath: modelListPath, nonceSizeLimit: nonceSizeLimit)
     self.proxyMessageSigner = ProxyMessageSigner()
     self.taskQueue = TaskQueue(workers: workers, logger: logger)
   }

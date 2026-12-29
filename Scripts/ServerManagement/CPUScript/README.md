@@ -59,6 +59,20 @@ After an upgrade, verify public TLS, the binary/text gRPC-web `Pubkey` response,
 The script mounts the directory containing `model-list` into the container as `/app/Documents`
 so host-side edits and `update-model-list` control-panel writes target the same file.
 
+### Daily queue priority
+
+The proxy uses the signed rolling 24-hour request count, including the current request.
+Community requests enter the background queue at `daily_soft_limit_community` (default 100).
+Plus requests move from high to low at `daily_soft_limit_low` (500) and to background at
+`daily_soft_limit_high` (750). Boost and pay-as-you-go requests keep their priority.
+These settings leave hard request limits and per-generation compute limits unchanged.
+
+Once the proxy supports the Community setting, use the control panel's
+`update-throttling daily_soft_limit_community=100` to adjust it independently.
+Use `daily_soft_limit_community=500` to restore the previous default behavior.
+Updates apply to newly queued tasks and last until the proxy process restarts.
+Older builds can acknowledge an unknown key without using it for scheduling.
+
 ### Envoy Proxy Server
 
 Start the Envoy gRPC web proxy:
