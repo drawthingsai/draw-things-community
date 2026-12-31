@@ -14,6 +14,7 @@ public enum LLMVersion: String, Codable, Hashable {
   case qwen_4_35b_a3b = "qwen_4_35b_a3b"
   case deepseek_4_1_flash = "deepseek_4.1_flash"
   case deepseek_4_flash = "deepseek_4_flash"
+  case mistral_5_nano = "mistral_5_nano"
   case glm_5_3_flash = "glm_5.3_flash"
   case inkling_2_small = "inkling_2_small"
   case inkling_2_mini = "inkling_2_mini"

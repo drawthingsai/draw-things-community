@@ -150,6 +150,13 @@ public struct LLMZoo: DownloadZoo {
         "A fast, powerful text-only model. Thrives on long-horizon, more complex problems, in coding and beyond."
     ),
     Specification(
+      name: "Mistral 5 Nano (4-bit S)", file: "mistral_5_nano_i4x.ckpt",
+      version: .mistral_5_nano,
+      huggingFaceLink: "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+      note:
+        "A fast coding model from Mistral AI with image understanding and long-context reasoning."
+    ),
+    Specification(
       name: "GLM 5.3 Flash (4-bit S)", file: "glm_5.3_flash_i4x.ckpt",
       draftFile: "glm_5.3_flash_dflash2_i5x.ckpt",
       version: .glm_5_3_flash, huggingFaceLink: "zai-org/GLM-5.3-Flash",
@@ -308,6 +315,8 @@ public struct LLMZoo: DownloadZoo {
       return "Qwen, from Alibaba Group"
     case .deepseek_4_flash, .deepseek_4_1_flash:
       return "DeepSeek AI"
+    case .mistral_5_nano:
+      return "Mistral AI"
     case .glm_5_3_flash:
       return "Z.ai"
     case .inkling_2_small, .inkling_2_mini:

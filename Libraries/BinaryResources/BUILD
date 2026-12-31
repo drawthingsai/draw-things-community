@@ -17,6 +17,7 @@ resource_library(
         "Resources/merges_qwen2.5.txt",
         "Resources/merges_qwen3.5.txt",
         "Resources/merges_qwen3.txt",
+        "Resources/mistral_5_tekken.json",
         "Resources/pile_t5.spiece.model",
         "Resources/root_ca.crt",
         "Resources/server_crt.crt",

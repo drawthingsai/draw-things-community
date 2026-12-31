@@ -30,7 +30,6 @@ public struct Mistral5ModelConfiguration: Sendable, Equatable {
   public let vocabularySize = 262_144
   public let eosTokenID: Int32 = 2
   public let maximumContextLength = 1_048_576
-  public let prefillChunkLimit = 2_048
   public let headDim = 256
   public let indexerHeadDim = 128
   public let indexerTopK = 2_048
@@ -408,7 +407,7 @@ public func Mistral5CausalLM(
 ) -> Model {
   let count = tokenLength
   precondition(
-    count > 0 && count <= configuration.prefillChunkLimit && cachedTokenLength >= 0
+    count > 0 && cachedTokenLength >= 0
       && count + cachedTokenLength
         <= (indexed ? configuration.maximumContextLength : configuration.indexerTopK)
   )

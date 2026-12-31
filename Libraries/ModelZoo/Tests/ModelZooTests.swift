@@ -100,6 +100,22 @@ final class ModelZooTests: XCTestCase {
     }
   }
 
+  func testLLMMistral5NanoCatalogAndEncoding() throws {
+    let file = "mistral_5_nano_i4x.ckpt"
+    let specification = try XCTUnwrap(LLMZoo.specificationForModel(file))
+    XCTAssertEqual(specification.version.rawValue, "mistral_5_nano")
+    XCTAssertEqual(specification.name, "Mistral 5 Nano (4-bit S)")
+    XCTAssertEqual(specification.huggingFaceLink, "mistralai/NemoChonk-Nano-95B-A7B-Preview")
+    XCTAssertEqual(specification.requiredFiles, [file])
+    XCTAssertEqual(specification.files, [file])
+    XCTAssertEqual(LLMZoo.subtitleForModel(file), "Mistral AI")
+    XCTAssertFalse(LLMZoo.isModelDeprecated(file))
+    XCTAssertNil(LLMZoo.specificationForModel("mistral_5_nano_q8.ckpt"))
+    XCTAssertEqual(
+      try JSONDecoder().decode(
+        LLMZoo.Specification.self, from: JSONEncoder().encode(specification)), specification)
+  }
+
   func testLLMGLM53FlashCatalogAndEncoding() throws {
     let specification = try XCTUnwrap(LLMZoo.specificationForModel("glm_5.3_flash_i4x.ckpt"))
     XCTAssertEqual(specification.version.rawValue, "glm_5.3_flash")

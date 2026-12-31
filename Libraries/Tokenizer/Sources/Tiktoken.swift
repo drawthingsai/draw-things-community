@@ -133,14 +133,17 @@ public struct TiktokenTokenizer {
     vocabulary = tekken.ranks.merging(
       tekken.specialTokens.map { (Data($0.key.utf8), $0.value) }
     ) { existing, _ in existing }
-    decoder = tekken.decoder
     bpeRanks = [:]
     ignoreMerges = true
     specialTokens = []
     specialTokenStrings = []
     if splitSpecialTokens {
+      // Tekken reserves the first IDs for the template. Literal markers in text use byte ranks.
+      let firstRank = Int32(tekken.specialTokens.count)
+      decoder = tekken.decoder.filter { $0.key >= firstRank }
       specialTokensRegex = nil
     } else {
+      decoder = tekken.decoder
       let names = tekken.specialTokens.keys.sorted { $0.utf8.count > $1.utf8.count }
       specialTokensRegex = try NSRegularExpression(pattern: Self.specialTokensPattern(names))
     }

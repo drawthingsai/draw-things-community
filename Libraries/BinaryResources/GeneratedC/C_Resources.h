@@ -15,6 +15,7 @@
 #include "merges_qwen2.5_generated.h"
 #include "merges_qwen3_generated.h"
 #include "merges_qwen3.5_generated.h"
+#include "mistral_5_tekken_generated.h"
 #include "pile_t5.spiece_generated.h"
 #include "root_ca_generated.h"
 #include "server_crt_generated.h"
