@@ -63,8 +63,7 @@ let package = Package(
     .target(
       name: "Tokenizer",
       dependencies: [
-        .product(name: "Collections", package: "swift-collections"),
-        .product(name: "SentencePiece", package: "swift-sentencepiece"),
+        .product(name: "SentencePiece", package: "swift-sentencepiece")
       ],
       path: "Libraries/Tokenizer/Sources"
     ),

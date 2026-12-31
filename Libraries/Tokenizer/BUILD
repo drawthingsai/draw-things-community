@@ -15,7 +15,6 @@ swift_library(
     module_name = "Tokenizer",
     visibility = ["//visibility:public"],
     deps = [
-        "@SwiftCollections//:Collections",
         "@swift-sentencepiece//:swift-sentencepiece",
     ],
 )
@@ -29,10 +28,4 @@ swift_test(
         ":Tokenizer",
         "//Libraries/BinaryResources",
     ],
-)
-
-swift_test(
-    name = "TekkenTokenizerTests",
-    srcs = ["Tests/TekkenTokenizerTests.swift"],
-    deps = [":Tokenizer"],
 )

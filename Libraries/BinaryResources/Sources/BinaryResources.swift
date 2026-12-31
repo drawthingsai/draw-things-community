@@ -30,9 +30,11 @@ public enum BinaryResources {
   public static let vocab_inkling2_json = Data(
     bytesNoCopy: C_Resources.vocab_inkling2_json()!, count: C_Resources.vocab_inkling2_json_size,
     deallocator: .none)
-  public static let mistral_5_tekken_json = Data(
-    bytesNoCopy: C_Resources.mistral_5_tekken_json()!,
-    count: C_Resources.mistral_5_tekken_json_size,
+  public static let merges_mistral5_txt = Data(
+    bytesNoCopy: C_Resources.merges_mistral5_txt()!, count: C_Resources.merges_mistral5_txt_size,
+    deallocator: .none)
+  public static let vocab_mistral5_json = Data(
+    bytesNoCopy: C_Resources.vocab_mistral5_json()!, count: C_Resources.vocab_mistral5_json_size,
     deallocator: .none)
   public static let chatglm3_spiece_model = Data(
     bytesNoCopy: C_Resources.chatglm3_spiece_model()!,

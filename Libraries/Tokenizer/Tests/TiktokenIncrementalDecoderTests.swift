@@ -207,6 +207,35 @@ final class TiktokenIncrementalDecoderTests: XCTestCase {
       ])
   }
 
+  func testMistral5TokenizationMatchesTekken() {
+    // Reference IDs from mistral-common 1.13.1 with the Mistral 5 v15 vocabulary.
+    let tokenizer = TiktokenTokenizer(
+      vocabulary: BinaryResources.vocab_mistral5_json, merges: BinaryResources.merges_mistral5_txt,
+      specialTokens: ["<unk>": 0, "<s>": 1, "</s>": 2, "[INST]": 3],
+      unknownToken: "<unk>", startToken: "<s>", endToken: "</s>", pretokenizer: .mistral5,
+      ignoreMerges: true, splitSpecialTokens: true)
+    // Overlapping pairs and different ways to split the same token.
+    XCTAssertEqual(tokenizer.tokenize(text: "aaaaa").0, [76_718, 1_097])
+    XCTAssertEqual(tokenizer.tokenize(text: "aaaaaa").0, [76_718, 13_401])
+    XCTAssertEqual(tokenizer.tokenize(text: "abbcabc").0, [1_419, 21_554, 36_296])
+    // Count Unicode scalars from the right, including supplementary-plane digits.
+    XCTAssertEqual(
+      tokenizer.tokenize(text: "12𝟘𝟙𝟚567").0,
+      [1_690, 54_745, 1_159, 1_152, 54_745, 1_159, 1_153, 54_745, 1_159, 1_154, 28_299])
+    XCTAssertEqual(
+      tokenizer.tokenize(text: "1" + String(repeating: "234", count: 4_096)).0,
+      [1_049] + Array(repeating: 16_557, count: 4_096))
+    let text = "\r\n  Hello  世界! e\u{301} café 🌍"
+    let ids = tokenizer.tokenize(text: text).0
+    XCTAssertEqual(
+      ids,
+      [1_013, 1_010, 1_032, 56_163, 1_032, 229_243, 1_033, 1_294, 6_872, 37_862, 124_037, 1_141])
+    var streamer = tokenizer.makeTokenStreamer()
+    XCTAssertEqual(streamer.append([1, 3]), "<s>[INST]")
+    let streamed = ids.map { streamer.append([$0]) }.joined() + streamer.finish()
+    XCTAssertEqual(Array(streamed.utf8), Array(text.utf8))
+  }
+
   func testSplitSpecialTokensTokenizesThemAsText() {
     let deepSeek = TiktokenTokenizer(
       vocabulary: BinaryResources.vocab_deepseek4_json,

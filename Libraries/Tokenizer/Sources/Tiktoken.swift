@@ -9,6 +9,7 @@ public struct TiktokenTokenizer {
     case glm5
     case qwen3_5
     case o200kBase
+    case mistral5
     // Qwen3.5's split pattern on the text as it is: Qwen4 does not normalize to NFC.
     case qwen4
   }
@@ -30,11 +31,7 @@ public struct TiktokenTokenizer {
   public let startToken: Int32
   public let endToken: Int32
   private let specialTokensRegex: Any?
-  private enum Encoding {
-    case bpe(Pretokenizer)
-    case tekken(TekkenTokenizer)
-  }
-  private let encoding: Encoding
+  private let pretokenizer: Pretokenizer
   private let ignoreMerges: Bool
 
   // `ignoreMerges` mirrors tokenizer.json `model.ignore_merges`: a pretoken found in the
@@ -89,7 +86,7 @@ public struct TiktokenTokenizer {
         switch pretokenizer {
         case .llama3:
           specialTokensRegex = regex
-        case .joyAI, .glm5, .qwen3_5, .o200kBase, .qwen4:
+        case .joyAI, .glm5, .qwen3_5, .o200kBase, .mistral5, .qwen4:
           // Hugging Face matches added tokens on raw text, even when a combining mark follows.
           specialTokensRegex = regex?.matchingSemantics(.unicodeScalar)
         }
@@ -116,37 +113,8 @@ public struct TiktokenTokenizer {
     specialTokens.insert(startToken)
     specialTokens.insert(endToken)
     self.specialTokens = splitSpecialTokens ? [] : Array(specialTokens)
-    self.encoding = .bpe(pretokenizer)
+    self.pretokenizer = pretokenizer
     self.ignoreMerges = ignoreMerges
-  }
-
-  /// Tekken ranks byte strings instead of pairs. Only trusted template text
-  /// recognizes control markers during encoding.
-  public init(tekken: TekkenTokenizer, splitSpecialTokens: Bool) throws {
-    guard let unknown = tekken.specialTokens["<unk>"], let start = tekken.specialTokens["<s>"],
-      let end = tekken.specialTokens["</s>"]
-    else { throw TekkenTokenizer.Error.invalidVocabulary }
-    unknownToken = unknown
-    startToken = start
-    endToken = end
-    encoding = .tekken(tekken)
-    vocabulary = tekken.ranks.merging(
-      tekken.specialTokens.map { (Data($0.key.utf8), $0.value) }
-    ) { existing, _ in existing }
-    bpeRanks = [:]
-    ignoreMerges = true
-    specialTokens = []
-    specialTokenStrings = []
-    if splitSpecialTokens {
-      // Tekken reserves the first IDs for the template. Literal markers in text use byte ranks.
-      let firstRank = Int32(tekken.specialTokens.count)
-      decoder = tekken.decoder.filter { $0.key >= firstRank }
-      specialTokensRegex = nil
-    } else {
-      decoder = tekken.decoder
-      let names = tekken.specialTokens.keys.sorted { $0.utf8.count > $1.utf8.count }
-      specialTokensRegex = try NSRegularExpression(pattern: Self.specialTokensPattern(names))
-    }
   }
 
   static func specialTokensPattern(_ tokens: [String]) -> String {
@@ -436,6 +404,17 @@ public struct TiktokenTokenizer {
     return nil
   }()
 
+  // Tekken v15 groups numbers from the right. Match each run once to avoid
+  // rescanning the remaining digits with a lookahead after every group.
+  private static let mistral5TokenRegex: Any? = {
+    if #available(iOS 16.0, macOS 13.0, *) {
+      return try? Regex(
+        #"[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*|(\p{N}+)| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+"#
+      ).matchingSemantics(.unicodeScalar)
+    }
+    return nil
+  }()
+
   private static let qwen3_5TokenRegex: Any? = {
     if #available(iOS 16.0, macOS 13.0, *) {
       return try? Regex(
@@ -457,7 +436,7 @@ public struct TiktokenTokenizer {
     return nil
   }
 
-  private func pretokenize(_ text: String, using pretokenizer: Pretokenizer) -> [Substring] {
+  private func pretokenize(_ text: String) -> [Substring] {
     if #available(iOS 16.0, macOS 13.0, *) {
       let tokenRegexes: [Any?]
       switch pretokenizer {
@@ -469,6 +448,8 @@ public struct TiktokenTokenizer {
         tokenRegexes = [Self.glm5TokenRegex]
       case .qwen3_5, .qwen4:
         tokenRegexes = [Self.qwen3_5TokenRegex]
+      case .mistral5:
+        tokenRegexes = [Self.mistral5TokenRegex]
       case .o200kBase:
         tokenRegexes = [Self.o200kBaseTokenRegex]
       }
@@ -492,7 +473,19 @@ public struct TiktokenTokenizer {
             if pretokenizer != .llama3 && lastIndex < match.range.lowerBound {
               tokens.append(text[lastIndex..<match.range.lowerBound])
             }
-            tokens.append(text[match.range])
+            if pretokenizer == .mistral5, match.output[1].range != nil {
+              let digits = text[match.range].unicodeScalars
+              var start = digits.startIndex
+              var count = (digits.count - 1) % 3 + 1
+              while start < digits.endIndex {
+                let end = digits.index(start, offsetBy: count)
+                tokens.append(text[start..<end])
+                start = end
+                count = 3
+              }
+            } else {
+              tokens.append(text[match.range])
+            }
             lastIndex = match.range.upperBound
           }
           if pretokenizer != .llama3 && lastIndex < text.endIndex {
@@ -527,37 +520,6 @@ public struct TiktokenTokenizer {
   public func tokenize(text: String, addSpecialTokens: Bool = false)
     -> ([Int32], [String])
   {
-    let pretokenizer: Pretokenizer
-    switch encoding {
-    case .bpe(let tokenizer):
-      pretokenizer = tokenizer
-    case .tekken(let tokenizer):
-      var ids = addSpecialTokens ? [startToken] : []
-      if let markers = specialTokensRegex as? NSRegularExpression {
-        let string = text as NSString
-        var offset = 0
-        markers.enumerateMatches(in: text, range: NSRange(location: 0, length: string.length)) {
-          match, _, _ in
-          guard let range = match?.range,
-            let id = tokenizer.specialTokens[string.substring(with: range)]
-          else { return }
-          if offset < range.location {
-            ids += tokenizer.encode(
-              string.substring(with: NSRange(location: offset, length: range.location - offset)))
-          }
-          ids.append(id)
-          offset = NSMaxRange(range)
-        }
-        if offset < string.length { ids += tokenizer.encode(string.substring(from: offset)) }
-      } else {
-        ids += tokenizer.encode(text)
-      }
-      var pieces = addSpecialTokens ? [""] : []
-      pieces += ids.dropFirst(pieces.count).map {
-        String(data: decoder[$0, default: Data()], encoding: .utf8) ?? ""
-      }
-      return (ids, pieces)
-    }
     let tokenizableText: String
     switch pretokenizer {
     case .llama3:
@@ -569,12 +531,12 @@ public struct TiktokenTokenizer {
         normalizedText += " "
       }
       tokenizableText = normalizedText
-    case .joyAI, .glm5, .qwen3_5, .o200kBase, .qwen4:
+    case .joyAI, .glm5, .qwen3_5, .o200kBase, .mistral5, .qwen4:
       tokenizableText = text
     }
     // Logic for r"""(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+\r?\n*|\s*\r?\n+|\s+(?!\S)|\s+"""
     // Implement this with for loop rather than regex so it is applicable with Swift 5.6.x
-    let tokens = pretokenize(tokenizableText, using: pretokenizer)
+    let tokens = pretokenize(tokenizableText)
     // token should match the token before sending to bpe mapping. Now do bpe merge.
     let bpeTokens = tokens.flatMap { token -> [Data] in
       guard let token = token.data(using: .utf8) else { return [] }
