@@ -59,9 +59,14 @@ After an upgrade, verify public TLS, the binary/text gRPC-web `Pubkey` response,
 The script mounts the directory containing `model-list` into the container as `/app/Documents`
 so host-side edits and `update-model-list` control-panel writes target the same file.
 
-### Daily queue priority
+### Daily request limits and queue priority
 
 The proxy uses the signed rolling 24-hour request count, including the current request.
+For app requests, the Community hard limit (`24_hour`) allows 500 requests and rejects
+request 501. Plus (`24_hour_plus`) allows 5,000. Bridge and pay-as-you-go requests have
+separate limits. Use `update-throttling 24_hour=500` to apply the Community hard limit
+until the proxy process restarts.
+
 Community requests enter the background queue at `daily_soft_limit_community` (default 100).
 Plus requests move from high to low at `daily_soft_limit_low` (500) and to background at
 `daily_soft_limit_high` (750). Boost and pay-as-you-go requests keep their priority.

@@ -1131,18 +1131,15 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
     }
     await self.controlConfigs.addProcessedNonce(payload.nonce)
     let throttlePolicies = await controlConfigs.throttlePolicy
-    for (key, stat) in payload.stats {
-      let effectivePolicy = getEffectiveThrottlePolicy(
-        for: key, payload: payload, throttlePolicies: throttlePolicies)
-
-      if let throttlePolicy = effectivePolicy, throttlePolicy < stat {
-        logger.error(
-          "user \(payload.userId as Any) made \(stat) requests, while policy only allow \(throttlePolicy) for \(key)"
-        )
-        return (
-          false, "user failed to pass throttlePolicy, \(key) in \(throttlePolicy)", nil
-        )
-      }
+    if let (key, stat, throttlePolicy) = Self.exceededThrottleLimit(
+      for: payload, throttlePolicies: throttlePolicies)
+    {
+      logger.error(
+        "user \(payload.userId as Any) made \(stat) requests, while policy only allow \(throttlePolicy) for \(key)"
+      )
+      return (
+        false, "user failed to pass throttlePolicy, \(key) in \(throttlePolicy)", nil
+      )
     }
     let configuration = GenerationConfiguration.from(data: request.configuration)
     guard let model = configuration.model else {
@@ -1198,7 +1195,20 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
     return (true, "", model)
   }
 
-  func getEffectiveThrottlePolicy(
+  static func exceededThrottleLimit(
+    for payload: JWTPayload, throttlePolicies: [String: Int]
+  ) -> (key: String, count: Int, limit: Int)? {
+    for (key, count) in payload.stats {
+      if let limit = getEffectiveThrottlePolicy(
+        for: key, payload: payload, throttlePolicies: throttlePolicies), count > limit
+      {
+        return (key, count, limit)
+      }
+    }
+    return nil
+  }
+
+  private static func getEffectiveThrottlePolicy(
     for key: String, payload: JWTPayload, throttlePolicies: [String: Int]
   ) -> Int? {
     // Payg users get their own throttle limits
@@ -1524,7 +1534,7 @@ final class ImageGenerationProxyService: ImageGenerationServiceProvider {
 public class ProxyCPUServer {
   static let defaultThrottlePolicy = [
     "15_min": 300, "10_min": 200, "5_min": 100, "1_hour": 1000, "1_min": 30,
-    "24_hour_plus": 5000, "24_hour": 1000,
+    "24_hour_plus": 5000, "24_hour": 500,
     "daily_soft_limit_community": 100,
     "daily_soft_limit_low": 500, "daily_soft_limit_high": 750,
     "high_free_worker_threshold": 8, "community_free_worker_threshold": 0,

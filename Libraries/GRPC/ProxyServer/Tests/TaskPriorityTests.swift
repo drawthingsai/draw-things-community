@@ -50,8 +50,33 @@ final class TaskPriorityTests: XCTestCase {
     XCTAssertEqual(priority(.plus, count: 60, policies: policies), .background)
     XCTAssertEqual(priority(.community, count: 74, policies: policies), .low)
     XCTAssertEqual(priority(.community, count: 75, policies: policies), .background)
-    XCTAssertEqual(policies["24_hour"], 1000)
+    XCTAssertEqual(policies["24_hour"], 500)
     XCTAssertEqual(policies["24_hour_plus"], 5000)
+  }
+
+  func testDailyHardLimitsIncludeTheLastAllowedRequest() {
+    func checkLimit(
+      _ limit: Int, for userClass: UserClass, consumable: ConsumableType? = nil,
+      fromBridge: Bool = false, file: StaticString = #filePath, line: UInt = #line
+    ) {
+      for count in [limit, limit + 1] {
+        let payload = JWTPayload(
+          checksum: "", stats: ["24_hour": count], nonce: "n", iss: "test",
+          exp: 1000, generationId: nil, amount: nil, consumableType: consumable,
+          fromBridge: fromBridge, userId: nil, userClass: userClass)
+        let exceeded = ImageGenerationProxyService.exceededThrottleLimit(
+          for: payload, throttlePolicies: ProxyCPUServer.defaultThrottlePolicy)
+        XCTAssertEqual(exceeded?.limit, count == limit ? nil : limit, file: file, line: line)
+      }
+    }
+
+    checkLimit(500, for: .community)
+    checkLimit(5000, for: .plus)
+    checkLimit(5000, for: .plus, consumable: .boost)
+    checkLimit(100, for: .community, fromBridge: true)
+    checkLimit(500, for: .plus, fromBridge: true)
+    checkLimit(50000, for: .plus, consumable: .payg, fromBridge: true)
+    checkLimit(50000, for: .plus, consumable: .paygFree, fromBridge: true)
   }
 
   func testConsumablesKeepRealPriority() {
