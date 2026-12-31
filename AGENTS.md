@@ -78,10 +78,15 @@
   - subscribe with `.receive(on: DispatchQueue.main)` before touching UI or calling back into the publisher's owner.
 - Subscribe in the workflow that uses the state, not in a parent that forwards it. Example: `SettingsWorkflow` subscribes to `BashJobRegistry.runningJobs` for the Activities Processes section.
 
+## Sharing Code
+> “A little copying is better than a little dependency.” — Rob Pike, [Go Proverbs](https://go-proverbs.github.io/)
+
+Prefer a little duplication in one or two places so each implementation can evolve independently. Share code deliberately, only when the benefit is substantial and clearly outweighs the cost of coupling the callers.
+
 ## Inline Logic vs Helpers
 - Prefer in-place logic for small, local behavior changes, especially in UI workflows and short persistence paths.
 - Do not introduce one-off private helpers for a few lines of straightforward code unless the logic is reused or the extracted name captures a real domain concept.
-- Good helper candidates are shared policy, non-trivial data transformation, or logic reused across multiple call sites.
+- Good helper candidates include well-defined policies and non-trivial data transformations.
 - Poor helper candidates are short project-dictionary reads/writes, one-off alert assembly, or tiny control-flow wrappers added during opportunistic cleanup.
 
 ## UIKit Structure (Workflows, Controllers, Views)
@@ -93,7 +98,7 @@
   - when the callback is about a model value, pass it next to the sender: `didSelect(_ view:, item:)`.
 - Hook a feature in at the entry point that already knows the context (for example `didTapGenerate` for a job the user started). Do not wrap or shadow parameters inside core methods such as `imageGenerate` and branch on conditions there.
 - Keep stored state single-purpose and `private`. Data only one path needs goes through that path as an explicit parameter. An extension in another file that needs the owner's state is a sign the code belongs in its own type.
-- Reuse before copying. Before writing a second copy of a flow (sign-in, purchase, a card's views), extract the shared part (for example `SignInController`, used by `DTPlusWorkflow` and `ValueSheetWorkflow`).
+- Reuse an established component when the flows already share the same behavior, as `DTPlusWorkflow` and `ValueSheetWorkflow` do with `SignInController`. A second similar flow alone does not warrant extracting a component.
 - Do not widen access to a policy internal (`private` to `public`) in order to undo it elsewhere. Add an explicit parameter instead, such as `ComputeUnits.from(..., includesModelUsageBias: false)`.
 - Views:
   - every subview property is a `private lazy var` whose initializer fully styles it and wires its action. `viewDidLoad` / `init` only build the hierarchy and constraints.

@@ -12,11 +12,11 @@ let package = Package(
   ],
   dependencies: [
     .package(
-      url: "https://github.com/liuliu/ccv.git", revision: "e83d9bda46f5f27833a5ab1d164ba6aa4bb4c861"
+      url: "https://github.com/liuliu/ccv.git", revision: "905eea56357ea5af9b8287ae65d184f5980420ee"
     ),
     .package(
       url: "https://github.com/liuliu/s4nnc.git",
-      revision: "fb72a7733a1ee49d4136f14905306a65f95adad2"),
+      revision: "9a52f431f56a2190601a2716731b64d7103eafe6"),
     .package(
       url: "https://github.com/liuliu/dflat.git",
       revision: "ebaa395e885fa150432967164b8b92815fdf9717"),
@@ -63,7 +63,8 @@ let package = Package(
     .target(
       name: "Tokenizer",
       dependencies: [
-        .product(name: "SentencePiece", package: "swift-sentencepiece")
+        .product(name: "Collections", package: "swift-collections"),
+        .product(name: "SentencePiece", package: "swift-sentencepiece"),
       ],
       path: "Libraries/Tokenizer/Sources"
     ),

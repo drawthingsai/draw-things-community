@@ -48,6 +48,31 @@ swift_test(
 )
 
 swift_test(
+    name = "Mistral5Tests",
+    srcs = [
+        "Sources/Models/Mistral5.swift",
+        "Tests/Mistral5Tests.swift",
+    ],
+    tags = [
+        "manual",
+        "requires-gpu",
+    ],
+    deps = [
+        "@ccv//lib:ccv",
+        "@s4nnc//nnc",
+    ],
+)
+
+swift_test(
+    name = "Mistral5VisionTests",
+    srcs = ["Tests/Mistral5VisionTests.swift"],
+    deps = [
+        ":SwiftLLM",
+        "@s4nnc//nnc",
+    ],
+)
+
+swift_test(
     name = "Qwen3_5TextGenerationTests",
     srcs = ["Tests/Qwen3_5TextGenerationTests.swift"],
     tags = [
