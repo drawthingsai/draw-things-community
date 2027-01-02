@@ -279,8 +279,6 @@ func Mistral5Attention(
   let width = config.headDim
   let projectionDim = config.attentionDim + 2 * width
   let scale = 1 / Float(width).squareRoot()
-  // The indexer and sparse attention require NHWC, including the 2D projections.
-  let x = indexed ? x.reshaped(.WC(count, config.hiddenSize)) : x
   let qkv = Dense(count: projectionDim, noBias: true, name: "\(prefix).wqkv")(x)
   // MFA attention reads packed query rows. K and V are copied to their caches below.
   let q = qkv.reshaped(

@@ -176,9 +176,7 @@ final class Mistral5Tests: XCTestCase {
         for n in chunks {
           var x = [Float16](repeating: 0, count: n * 3072)
           for i in 0..<n { x[i * 3072] = values[offset + i] }
-          // MTP supplies an NC activation. Its indexer must use the same
-          // channels-last layout as the target's packed K/V cache.
-          let tokens = graph.variable(Tensor<Float16>(x, .CPU, .NC(n, 3072)).toGPU(0))
+          let tokens = graph.variable(Tensor<Float16>(x, .CPU, .WC(n, 3072)).toGPU(0))
           let end = start + offset + n
           let first = kv.reshaped(.NHWC(1, end, 1, 512))
           let second = keys.reshaped(.NHWC(1, end, 1, 128))
